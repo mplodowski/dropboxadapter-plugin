@@ -68,6 +68,16 @@ describe('DropboxServiceProvider', function () {
             'missing refresh token' => [['app_key' => 'key', 'app_secret' => 'secret']],
         ]);
 
+        it('falls back to the authorization token when refresh credentials are incomplete', function () {
+            config()->set('filesystems.disks.migrating_dropbox', [
+                'driver' => 'dropbox',
+                'authorization_token' => 'static-token',
+                'app_key' => 'test-app-key',
+            ]);
+
+            expect(dropboxTokenProvider(Storage::disk('migrating_dropbox'))->getToken())->toBe('static-token');
+        });
+
         it('names the missing credentials in the error message', function () {
             config()->set('filesystems.disks.partial_disk', [
                 'driver' => 'dropbox',

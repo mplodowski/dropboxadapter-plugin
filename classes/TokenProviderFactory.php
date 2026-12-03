@@ -22,19 +22,23 @@ class TokenProviderFactory
             'refresh_token' => $this->stringOrNull($config, 'refresh_token'),
         ];
 
-        if (array_filter($refreshCredentials) !== []) {
+        if (! in_array(null, $refreshCredentials, true)) {
             return $this->makeRefreshTokenProvider($refreshCredentials);
         }
 
         $authorizationToken = $this->stringOrNull($config, 'authorization_token');
 
-        if ($authorizationToken === null) {
-            throw new InvalidArgumentException(
-                trans('renatio.dropboxadapter::lang.exception.missing_credentials'),
-            );
+        if ($authorizationToken !== null) {
+            return $authorizationToken;
         }
 
-        return $authorizationToken;
+        if (array_filter($refreshCredentials) !== []) {
+            return $this->makeRefreshTokenProvider($refreshCredentials);
+        }
+
+        throw new InvalidArgumentException(
+            trans('renatio.dropboxadapter::lang.exception.missing_credentials'),
+        );
     }
 
     /**

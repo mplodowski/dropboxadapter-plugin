@@ -40,5 +40,6 @@ return [
     'exception' => [
         'missing_credentials' => 'Dropbox disk is missing credentials. Provide either an [authorization_token], or [app_key], [app_secret] and [refresh_token] for OAuth2 refresh tokens.',
         'incomplete_credentials' => 'Dropbox disk is missing [:keys] required for OAuth2 refresh tokens.',
+        'no_access_token' => 'Dropbox did not return an access token for the given refresh token.',
     ],
 ];

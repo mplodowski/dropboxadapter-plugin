@@ -77,7 +77,7 @@ class RefreshTokenProvider implements RefreshableTokenProvider
         $token = $payload['access_token'] ?? null;
 
         if (! is_string($token) || $token === '') {
-            throw new RuntimeException('Dropbox did not return an access token for the given refresh token.');
+            throw new RuntimeException(trans('renatio.dropboxadapter::lang.exception.no_access_token'));
         }
 
         $this->cache()->put($this->cacheKey(), $token, $this->tokenLifetime($payload));
