@@ -68,43 +68,23 @@ class Plugin extends PluginBase
 
             $form->getController()->addDynamicMethod(
                 'onTestDropboxConnection',
-                fn () => $this->renderConnectionTest(post()),
+                fn () => $this->renderConnectionTest(Settings::credentialsFrom($form->getSaveData())),
             );
         });
     }
 
     /**
-     * @param  array<string, mixed>  $input
+     * @param  array<string, string>  $credentials
      * @return array<string, string>
      */
-    protected function renderConnectionTest(array $input): array
+    protected function renderConnectionTest(array $credentials): array
     {
-        $result = (new ConnectionTester)->test($this->credentialsFromInput($input));
+        $result = app(ConnectionTester::class)->test($credentials);
 
         $cssClass = $result['success'] ? 'text-success' : 'text-danger';
 
         return [
             'result' => sprintf('<span class="%s">%s</span>', $cssClass, e($result['message'])),
         ];
-    }
-
-    /**
-     * Tests the credentials currently typed into the form, falling back to the saved
-     * ones so an unchanged sensitive field still tests what is stored.
-     *
-     * @param  array<string, mixed>  $input
-     * @return array<string, mixed>
-     */
-    protected function credentialsFromInput(array $input): array
-    {
-        $submitted = array_filter(
-            array_intersect_key(
-                $input['Settings'] ?? [],
-                array_flip(['app_key', 'app_secret', 'refresh_token', 'authorization_token']),
-            ),
-            fn ($value) => is_string($value) && trim($value) !== '',
-        );
-
-        return $submitted !== [] ? $submitted : Settings::credentials();
     }
 }

@@ -1,0 +1,103 @@
+<?php
+
+use Backend\Classes\Controller;
+use Backend\Widgets\Form;
+use Renatio\DropboxAdapter\Classes\ConnectionTester;
+use Renatio\DropboxAdapter\Models\Settings;
+
+beforeEach(function () {
+    (fn () => $this->hasDatabaseCache = true)->call(app('system.helper'));
+
+    $this->tested = null;
+
+    app()->instance(ConnectionTester::class, new class($this) extends ConnectionTester
+    {
+        public function __construct(private object $test)
+        {
+        }
+
+        public function test(array $config): array
+        {
+            $this->test->tested = $config;
+
+            return ['success' => true, 'message' => 'ok'];
+        }
+    });
+});
+
+function testConnectionWith(array $input): void
+{
+    request()->setMethod('POST');
+    request()->request->replace(['Settings' => $input]);
+
+    Settings::clearInternalCache();
+    $model = Settings::instance();
+    $controller = new Controller;
+
+    (new Form($controller, [
+        'model' => $model,
+        'arrayName' => 'Settings',
+        'fields' => $model->getFieldConfig()->fields,
+    ]))->bindToController();
+
+    $controller->onTestDropboxConnection();
+}
+
+describe('Test connection handler', function () {
+    it('tests the stored secrets when the sensitive fields are unchanged', function () {
+        Settings::set([
+            'auth_mode' => 'refresh_token',
+            'app_key' => 'stored-key',
+            'app_secret' => 'stored-secret',
+            'refresh_token' => 'stored-refresh',
+        ]);
+
+        testConnectionWith([
+            'auth_mode' => 'refresh_token',
+            'app_key' => 'stored-key',
+            'app_secret' => '__hidden__',
+            'refresh_token' => '__hidden__',
+            'authorization_token' => '__hidden__',
+        ]);
+
+        expect($this->tested)->toBe([
+            'app_key' => 'stored-key',
+            'app_secret' => 'stored-secret',
+            'refresh_token' => 'stored-refresh',
+        ]);
+    });
+
+    it('tests a newly typed secret together with the stored ones', function () {
+        Settings::set([
+            'auth_mode' => 'refresh_token',
+            'app_key' => 'stored-key',
+            'app_secret' => 'stored-secret',
+            'refresh_token' => 'stored-refresh',
+        ]);
+
+        testConnectionWith([
+            'auth_mode' => 'refresh_token',
+            'app_key' => 'stored-key',
+            'app_secret' => 'new-secret',
+            'refresh_token' => '__hidden__',
+        ]);
+
+        expect($this->tested)->toBe([
+            'app_key' => 'stored-key',
+            'app_secret' => 'new-secret',
+            'refresh_token' => 'stored-refresh',
+        ]);
+    });
+
+    it('tests only the access token in access token mode', function () {
+        testConnectionWith([
+            'auth_mode' => 'authorization_token',
+            'app_key' => 'leftover-key',
+            'app_secret' => '',
+            'refresh_token' => '',
+            'authorization_token' => 'typed-token',
+        ]);
+
+        expect($this->tested)->toBe(['authorization_token' => 'typed-token']);
+    });
+});
