@@ -356,4 +356,30 @@ describe('Settings', function () {
 
         restoreEncrypter($originalEncrypter);
     });
+
+    it('keeps refresh credentials when a rejected switch to access token mode is reverted', function () {
+        (fn () => $this->hasDatabaseCache = true)->call(app('system.helper'));
+
+        Settings::set(['auth_mode' => 'refresh_token', 'app_key' => 'k', 'app_secret' => 's', 'refresh_token' => 'r']);
+        Settings::clearInternalCache();
+
+        expect(fn () => Settings::set('auth_mode', 'authorization_token'))->toThrow(ValidationException::class);
+
+        Settings::set('auth_mode', 'refresh_token');
+
+        expect(Settings::credentials())->toBe(['app_key' => 'k', 'app_secret' => 's', 'refresh_token' => 'r']);
+    });
+
+    it('saves after reading credentials that were never stored', function () {
+        (fn () => $this->hasDatabaseCache = true)->call(app('system.helper'));
+
+        Settings::set(['auth_mode' => 'authorization_token', 'authorization_token' => 'tok']);
+        Settings::clearInternalCache();
+        Settings::set('auth_mode', 'refresh_token');
+        Settings::clearInternalCache();
+        Settings::credentials();
+        Settings::set(['auth_mode' => 'authorization_token', 'authorization_token' => 'tok2']);
+
+        expect(Settings::credentials())->toBe(['authorization_token' => 'tok2']);
+    });
 });

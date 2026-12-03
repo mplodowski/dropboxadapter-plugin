@@ -47,26 +47,22 @@ class Settings extends Model
 
         $keys = static::credentialKeys($this->currentAuthMode());
 
-        $this->clearInactiveCredentials($keys);
-
         $missing = array_filter($keys, fn (string $key) => ! $this->isFilled($key));
 
-        if ($missing === []) {
-            return;
-        }
-
-        if ($this->currentAuthMode() === 'authorization_token') {
+        if ($missing !== [] && $this->currentAuthMode() === 'authorization_token') {
             throw new ValidationException([
                 'authorization_token' => trans('renatio.dropboxadapter::lang.settings.token_required'),
             ]);
         }
 
-        if (count($missing) < count($keys)) {
+        if ($missing !== [] && count($missing) < count($keys)) {
             throw new ValidationException(array_fill_keys(
                 $missing,
                 trans('renatio.dropboxadapter::lang.settings.refresh_field_required'),
             ));
         }
+
+        $this->clearInactiveCredentials($keys);
     }
 
     /**
@@ -138,7 +134,7 @@ class Settings extends Model
             return true;
         }
 
-        $value = $this->getSettingsValue($key) === null ? $this->{$key} : $this->readCredential($key);
+        $value = $this->readCredential($key);
 
         return is_string($value) && trim($value) !== '';
     }
@@ -269,9 +265,17 @@ class Settings extends Model
      */
     protected function readCredential(string $key): mixed
     {
-        if (! array_key_exists($key, $this->attributes)) {
-            $this->attributes[$key] = $this->getSettingsValue($key);
+        if (array_key_exists($key, $this->attributes)) {
+            return $this->{$key};
         }
+
+        $stored = $this->getSettingsValue($key);
+
+        if ($stored === null) {
+            return null;
+        }
+
+        $this->attributes[$key] = $stored;
 
         return $this->{$key};
     }
