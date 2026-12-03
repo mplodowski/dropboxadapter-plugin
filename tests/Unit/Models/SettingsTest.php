@@ -243,4 +243,22 @@ describe('Settings', function () {
 
         expect(Settings::set('app_key', 'other-key'))->toBeTrue();
     });
+
+    it('keeps an undecryptable token across several saves of the same instance', function () {
+        $originalEncrypter = seedSettingsUnderAnotherKey([
+            'auth_mode' => 'refresh_token',
+            'app_key' => 'stored-key',
+            'app_secret' => 'stored-secret',
+            'refresh_token' => 'stored-refresh',
+            'authorization_token' => 'stored-token',
+        ]);
+
+        Settings::set('app_key', 'second-key');
+        Settings::set('app_key', 'third-key');
+        Settings::set(['auth_mode' => 'authorization_token', 'authorization_token' => '']);
+
+        restoreEncrypter($originalEncrypter);
+
+        expect(Settings::credentials())->toBe(['authorization_token' => 'stored-token']);
+    });
 });

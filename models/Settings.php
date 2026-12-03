@@ -75,7 +75,7 @@ class Settings extends Model
 
             if ($value === '' && in_array($key, $keys, true)) {
                 $this->attributes[$key] = $ciphertext;
-            } else {
+            } elseif (array_key_exists($key, $this->attributes)) {
                 unset($this->undecryptable[$key]);
             }
         }
@@ -88,7 +88,7 @@ class Settings extends Model
     protected function detectUndecryptableSecrets(): void
     {
         foreach ($this->encryptable as $key) {
-            $stored = $this->original[$key] ?? null;
+            $stored = $this->original[$key] ?? $this->getSettingsValue($key);
 
             if (! is_string($stored) || $stored === '' || isset($this->undecryptable[$key])) {
                 continue;
