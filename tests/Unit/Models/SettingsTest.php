@@ -329,4 +329,31 @@ describe('Settings', function () {
 
         expect(Settings::credentials())->toBe(['app_key' => 'k3', 'app_secret' => 's', 'refresh_token' => 'r']);
     });
+
+    it('keeps the access token when the same instance is saved several times', function () {
+        (fn () => $this->hasDatabaseCache = true)->call(app('system.helper'));
+
+        Settings::set(['auth_mode' => 'authorization_token', 'authorization_token' => 'tok']);
+        Settings::clearInternalCache();
+        Settings::set('app_key', '');
+        Settings::set('app_key', '');
+
+        expect(Settings::credentials())->toBe(['authorization_token' => 'tok']);
+    });
+
+    it('does not bring back an undecryptable secret cleared by a mode switch', function () {
+        $originalEncrypter = seedSettingsUnderAnotherKey([
+            'auth_mode' => 'refresh_token',
+            'app_key' => 'k',
+            'app_secret' => 'old-secret',
+            'refresh_token' => 'r',
+        ]);
+
+        Settings::set(['auth_mode' => 'authorization_token', 'authorization_token' => 'tok']);
+
+        expect(fn () => Settings::set(['auth_mode' => 'refresh_token', 'app_key' => 'k2', 'app_secret' => '', 'refresh_token' => 'r2']))
+            ->toThrow(ValidationException::class);
+
+        restoreEncrypter($originalEncrypter);
+    });
 });

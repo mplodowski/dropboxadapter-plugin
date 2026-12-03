@@ -45,7 +45,7 @@ class Settings extends Model
     {
         $this->keepUndecryptableSecrets();
 
-        $keys = static::credentialKeys($this->auth_mode);
+        $keys = static::credentialKeys($this->currentAuthMode());
 
         $this->clearInactiveCredentials($keys);
 
@@ -55,7 +55,7 @@ class Settings extends Model
             return;
         }
 
-        if ($this->auth_mode === 'authorization_token') {
+        if ($this->currentAuthMode() === 'authorization_token') {
             throw new ValidationException([
                 'authorization_token' => trans('renatio.dropboxadapter::lang.settings.token_required'),
             ]);
@@ -77,6 +77,7 @@ class Settings extends Model
         foreach (array_diff(static::CREDENTIAL_KEYS, $activeKeys) as $key) {
             if (array_key_exists($key, $this->attributes) || $this->getSettingsValue($key) !== null) {
                 $this->attributes[$key] = null;
+                unset($this->undecryptable[$key]);
             }
         }
     }
@@ -90,7 +91,7 @@ class Settings extends Model
     {
         $this->detectUndecryptableSecrets();
 
-        $keys = static::credentialKeys($this->auth_mode);
+        $keys = static::credentialKeys($this->currentAuthMode());
 
         foreach ($this->undecryptable as $key => $ciphertext) {
             $value = $this->attributes[$key] ?? '';
@@ -140,6 +141,16 @@ class Settings extends Model
         $value = $this->getSettingsValue($key) === null ? $this->{$key} : $this->readCredential($key);
 
         return is_string($value) && trim($value) !== '';
+    }
+
+    /**
+     * The settings behavior purges saved fields from the attributes after each save.
+     */
+    protected function currentAuthMode(): mixed
+    {
+        return array_key_exists('auth_mode', $this->attributes)
+            ? $this->attributes['auth_mode']
+            : $this->getSettingsValue('auth_mode');
     }
 
     public function initSettingsData(): void
