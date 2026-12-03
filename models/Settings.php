@@ -18,6 +18,8 @@ class Settings extends Model
     }
     use Validation;
 
+    protected const CREDENTIAL_KEYS = ['app_key', 'app_secret', 'refresh_token', 'authorization_token'];
+
     public $implement = [SettingsModel::class];
 
     public $settingsCode = 'renatio_dropboxadapter_settings';
@@ -35,23 +37,47 @@ class Settings extends Model
 
     /**
      * Settings are optional, because disks may define their own credentials in
-     * config/filesystems.php. Only a partially filled refresh credential set is
-     * rejected, since it can never produce a working disk.
+     * config/filesystems.php, so the refresh token fields may all stay empty. A partial
+     * set can never produce a working disk, and choosing the access token method only
+     * makes sense with a token.
      */
     public function beforeValidate(): void
     {
         $this->keepUndecryptableSecrets();
 
-        if ($this->auth_mode !== 'refresh_token') {
+        $keys = static::credentialKeys($this->auth_mode);
+
+        $this->clearInactiveCredentials($keys);
+
+        $missing = array_filter($keys, fn (string $key) => ! $this->isFilled($key));
+
+        if ($missing === []) {
             return;
         }
 
-        $filled = array_filter(['app_key', 'app_secret', 'refresh_token'], $this->isFilled(...));
-
-        if ($filled !== [] && count($filled) < 3) {
+        if ($this->auth_mode === 'authorization_token') {
             throw new ValidationException([
-                'app_key' => trans('renatio.dropboxadapter::lang.settings.incomplete_refresh_credentials'),
+                'authorization_token' => trans('renatio.dropboxadapter::lang.settings.token_required'),
             ]);
+        }
+
+        if (count($missing) < count($keys)) {
+            throw new ValidationException(array_fill_keys(
+                $missing,
+                trans('renatio.dropboxadapter::lang.settings.refresh_field_required'),
+            ));
+        }
+    }
+
+    /**
+     * @param  list<string>  $activeKeys
+     */
+    protected function clearInactiveCredentials(array $activeKeys): void
+    {
+        foreach (array_diff(static::CREDENTIAL_KEYS, $activeKeys) as $key) {
+            if (array_key_exists($key, $this->attributes)) {
+                $this->attributes[$key] = null;
+            }
         }
     }
 

@@ -40,6 +40,22 @@ function restoreEncrypter(Illuminate\Contracts\Encryption\Encrypter $encrypter):
     Settings::clearInternalCache();
 }
 
+function storedSettings(): array
+{
+    return json_decode(DB::table('system_settings')->where('item', 'renatio_dropboxadapter_settings')->value('value'), true);
+}
+
+function validationErrorFields(Settings $settings): array
+{
+    try {
+        $settings->save();
+    } catch (ValidationException $e) {
+        return array_keys($e->getErrors()->toArray());
+    }
+
+    throw new RuntimeException('The save should have been rejected.');
+}
+
 describe('Settings', function () {
     it('returns refresh credentials when that mode is selected', function () {
         Settings::set([
@@ -244,21 +260,49 @@ describe('Settings', function () {
         expect(Settings::set('app_key', 'other-key'))->toBeTrue();
     });
 
-    it('keeps an undecryptable token across several saves of the same instance', function () {
-        $originalEncrypter = seedSettingsUnderAnotherKey([
+    it('does not keep the access token after saving in refresh token mode', function () {
+        Settings::set([
             'auth_mode' => 'refresh_token',
-            'app_key' => 'stored-key',
-            'app_secret' => 'stored-secret',
-            'refresh_token' => 'stored-refresh',
-            'authorization_token' => 'stored-token',
+            'app_key' => 'key',
+            'app_secret' => 'secret',
+            'refresh_token' => 'refresh',
+            'authorization_token' => 'leftover-token',
         ]);
 
-        Settings::set('app_key', 'second-key');
-        Settings::set('app_key', 'third-key');
-        Settings::set(['auth_mode' => 'authorization_token', 'authorization_token' => '']);
+        $stored = storedSettings();
 
-        restoreEncrypter($originalEncrypter);
+        expect($stored['authorization_token'] ?? null)->toBeEmpty()
+            ->and($stored['app_secret'])->not->toBeEmpty();
+    });
 
-        expect(Settings::credentials())->toBe(['authorization_token' => 'stored-token']);
+    it('does not keep the refresh credentials after saving in access token mode', function () {
+        Settings::set([
+            'auth_mode' => 'authorization_token',
+            'authorization_token' => 'token',
+            'app_key' => 'leftover-key',
+            'app_secret' => 'leftover-secret',
+            'refresh_token' => 'leftover-refresh',
+        ]);
+
+        $stored = storedSettings();
+
+        expect(array_filter([$stored['app_key'] ?? null, $stored['app_secret'] ?? null, $stored['refresh_token'] ?? null]))->toBeEmpty()
+            ->and($stored['authorization_token'])->not->toBeEmpty();
+    });
+
+    it('reports each missing refresh credential on its own field', function () {
+        $settings = Settings::instance();
+        $settings->auth_mode = 'refresh_token';
+        $settings->app_key = 'key';
+        $settings->app_secret = 'secret';
+
+        expect(validationErrorFields($settings))->toBe(['refresh_token']);
+    });
+
+    it('requires a token in access token mode', function () {
+        $settings = Settings::instance();
+        $settings->auth_mode = 'authorization_token';
+
+        expect(validationErrorFields($settings))->toBe(['authorization_token']);
     });
 });
