@@ -305,4 +305,28 @@ describe('Settings', function () {
 
         expect(validationErrorFields($settings))->toBe(['authorization_token']);
     });
+
+    it('clears refresh credentials when a repeatedly saved instance switches to access token mode', function () {
+        (fn () => $this->hasDatabaseCache = true)->call(app('system.helper'));
+
+        Settings::set(['auth_mode' => 'refresh_token', 'app_key' => 'k', 'app_secret' => 's', 'refresh_token' => 'r']);
+        Settings::clearInternalCache();
+        Settings::set('app_key', 'k2');
+        Settings::set(['auth_mode' => 'authorization_token', 'authorization_token' => 'tok']);
+
+        $stored = storedSettings();
+
+        expect(array_filter([$stored['app_key'] ?? null, $stored['app_secret'] ?? null, $stored['refresh_token'] ?? null]))->toBeEmpty();
+    });
+
+    it('saves the same instance several times in refresh token mode', function () {
+        (fn () => $this->hasDatabaseCache = true)->call(app('system.helper'));
+
+        Settings::set(['auth_mode' => 'refresh_token', 'app_key' => 'k', 'app_secret' => 's', 'refresh_token' => 'r']);
+        Settings::clearInternalCache();
+        Settings::set('app_key', 'k2');
+        Settings::set('app_key', 'k3');
+
+        expect(Settings::credentials())->toBe(['app_key' => 'k3', 'app_secret' => 's', 'refresh_token' => 'r']);
+    });
 });

@@ -75,7 +75,7 @@ class Settings extends Model
     protected function clearInactiveCredentials(array $activeKeys): void
     {
         foreach (array_diff(static::CREDENTIAL_KEYS, $activeKeys) as $key) {
-            if (array_key_exists($key, $this->attributes)) {
+            if (array_key_exists($key, $this->attributes) || $this->getSettingsValue($key) !== null) {
                 $this->attributes[$key] = null;
             }
         }
@@ -137,7 +137,7 @@ class Settings extends Model
             return true;
         }
 
-        $value = $this->{$key};
+        $value = $this->getSettingsValue($key) === null ? $this->{$key} : $this->readCredential($key);
 
         return is_string($value) && trim($value) !== '';
     }
