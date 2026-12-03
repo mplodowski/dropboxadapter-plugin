@@ -106,9 +106,9 @@ class ConnectionTester
         $summary = json_decode((string) $response->getBody(), true)['error_summary'] ?? null;
 
         return match (true) {
+            $status === 429 || $status >= 500 => trans('renatio.dropboxadapter::lang.settings.dropbox_unavailable', ['status' => $status]),
             is_string($summary) && $summary !== '' => trans('renatio.dropboxadapter::lang.settings.dropbox_rejected', ['reason' => rtrim($summary, '/.')]),
             $status === 401 => trans('renatio.dropboxadapter::lang.settings.invalid_credentials'),
-            $status === 429 || $status >= 500 => trans('renatio.dropboxadapter::lang.settings.dropbox_unavailable', ['status' => $status]),
             default => trans('renatio.dropboxadapter::lang.settings.dropbox_error', ['status' => $status]),
         };
     }

@@ -115,7 +115,7 @@ describe('ConnectionTester', function () {
 
     it('advises retrying only for rate limits and server errors', function () {
         $forbidden = testerWithResponses([new Response(403, [], '')])->test(['authorization_token' => 'token']);
-        $unavailable = testerWithResponses(array_fill(0, 5, new Response(503, [], '')))->test(['authorization_token' => 'token']);
+        $unavailable = testerWithResponses(array_fill(0, 5, new Response(429, [], '{"error_summary":"too_many_requests/.."}')))->test(['authorization_token' => 'token']);
 
         expect($forbidden['message'])->not->toContain('Try again later')
             ->and($unavailable['message'])->toContain('Try again later');
