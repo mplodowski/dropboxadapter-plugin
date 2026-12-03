@@ -10,3 +10,4 @@ v4.1.0:
     - Add OAuth2 refresh token support and a backend settings page with a connection test.
     - Retry throttled and transient Dropbox requests.
     - Support temporary URLs for backend file downloads and thumbnails.
+    - The `root` disk option now scopes reads and writes to that folder (see UPGRADE.md).
