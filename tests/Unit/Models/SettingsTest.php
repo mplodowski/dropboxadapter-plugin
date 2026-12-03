@@ -219,4 +219,28 @@ describe('Settings', function () {
 
         expect(fn () => $settings->save())->toThrow(ValidationException::class);
     });
+
+    it('keeps undecryptable secrets when code saves a freshly loaded instance', function () {
+        $originalEncrypter = seedSettingsUnderAnotherKey([
+            'auth_mode' => 'authorization_token',
+            'authorization_token' => 'stored-token',
+        ]);
+
+        Settings::set('authorization_token', '');
+
+        restoreEncrypter($originalEncrypter);
+
+        expect(Settings::credentials())->toBe(['authorization_token' => 'stored-token']);
+    });
+
+    it('saves another field on a freshly loaded instance with undecryptable secrets', function () {
+        seedSettingsUnderAnotherKey([
+            'auth_mode' => 'refresh_token',
+            'app_key' => 'stored-key',
+            'app_secret' => 'stored-secret',
+            'refresh_token' => 'stored-refresh',
+        ]);
+
+        expect(Settings::set('app_key', 'other-key'))->toBeTrue();
+    });
 });

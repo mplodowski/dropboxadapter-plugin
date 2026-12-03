@@ -3,6 +3,7 @@
 namespace Renatio\DropboxAdapter\Models;
 
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Support\Facades\Crypt;
 use October\Rain\Database\Model;
 use October\Rain\Database\Traits\Encryptable;
 use October\Rain\Database\Traits\Validation;
@@ -61,6 +62,8 @@ class Settings extends Model
      */
     protected function keepUndecryptableSecrets(): void
     {
+        $this->detectUndecryptableSecrets();
+
         $keys = static::credentialKeys($this->auth_mode);
 
         foreach ($this->undecryptable as $key => $ciphertext) {
@@ -79,6 +82,27 @@ class Settings extends Model
     }
 
     /**
+     * Code may save an instance whose secrets were never read, so the stored values are
+     * checked here as well as in getEncryptableValue().
+     */
+    protected function detectUndecryptableSecrets(): void
+    {
+        foreach ($this->encryptable as $key) {
+            $stored = $this->original[$key] ?? null;
+
+            if (! is_string($stored) || $stored === '' || isset($this->undecryptable[$key])) {
+                continue;
+            }
+
+            try {
+                Crypt::decrypt($stored);
+            } catch (DecryptException) {
+                $this->undecryptable[$key] = $stored;
+            }
+        }
+    }
+
+    /**
      * A kept ciphertext counts as filled even though the current APP_KEY reads it as empty.
      */
     protected function isFilled(string $key): bool
@@ -90,11 +114,6 @@ class Settings extends Model
         $value = $this->{$key};
 
         return is_string($value) && trim($value) !== '';
-    }
-
-    public function beforeSave(): void
-    {
-        $this->keepUndecryptableSecrets();
     }
 
     public function initSettingsData(): void
