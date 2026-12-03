@@ -18,6 +18,8 @@ class Settings extends Model
     }
     use Validation;
 
+    protected const CREDENTIAL_KEYS = ['app_key', 'app_secret', 'refresh_token', 'authorization_token'];
+
     public $implement = [SettingsModel::class];
 
     public $settingsCode = 'renatio_dropboxadapter_settings';
@@ -35,23 +37,44 @@ class Settings extends Model
 
     /**
      * Settings are optional, because disks may define their own credentials in
-     * config/filesystems.php. Only a partially filled refresh credential set is
-     * rejected, since it can never produce a working disk.
+     * config/filesystems.php, so the refresh token fields may all stay empty. A partial
+     * set can never produce a working disk, and choosing the access token method only
+     * makes sense with a token.
      */
     public function beforeValidate(): void
     {
         $this->keepUndecryptableSecrets();
 
-        if ($this->auth_mode !== 'refresh_token') {
-            return;
+        $keys = static::credentialKeys($this->currentAuthMode());
+
+        $missing = array_filter($keys, fn (string $key) => ! $this->isFilled($key));
+
+        if ($missing !== [] && $this->currentAuthMode() === 'authorization_token') {
+            throw new ValidationException([
+                'authorization_token' => trans('renatio.dropboxadapter::lang.settings.token_required'),
+            ]);
         }
 
-        $filled = array_filter(['app_key', 'app_secret', 'refresh_token'], $this->isFilled(...));
+        if ($missing !== [] && count($missing) < count($keys)) {
+            throw new ValidationException(array_fill_keys(
+                $missing,
+                trans('renatio.dropboxadapter::lang.settings.refresh_field_required'),
+            ));
+        }
 
-        if ($filled !== [] && count($filled) < 3) {
-            throw new ValidationException([
-                'app_key' => trans('renatio.dropboxadapter::lang.settings.incomplete_refresh_credentials'),
-            ]);
+        $this->clearInactiveCredentials($keys);
+    }
+
+    /**
+     * @param  list<string>  $activeKeys
+     */
+    protected function clearInactiveCredentials(array $activeKeys): void
+    {
+        foreach (array_diff(static::CREDENTIAL_KEYS, $activeKeys) as $key) {
+            if (array_key_exists($key, $this->attributes) || $this->getSettingsValue($key) !== null) {
+                $this->attributes[$key] = null;
+                unset($this->undecryptable[$key]);
+            }
         }
     }
 
@@ -64,7 +87,7 @@ class Settings extends Model
     {
         $this->detectUndecryptableSecrets();
 
-        $keys = static::credentialKeys($this->auth_mode);
+        $keys = static::credentialKeys($this->currentAuthMode());
 
         foreach ($this->undecryptable as $key => $ciphertext) {
             $value = $this->attributes[$key] ?? '';
@@ -111,9 +134,19 @@ class Settings extends Model
             return true;
         }
 
-        $value = $this->{$key};
+        $value = $this->readCredential($key);
 
         return is_string($value) && trim($value) !== '';
+    }
+
+    /**
+     * The settings behavior purges saved fields from the attributes after each save.
+     */
+    protected function currentAuthMode(): mixed
+    {
+        return array_key_exists('auth_mode', $this->attributes)
+            ? $this->attributes['auth_mode']
+            : $this->getSettingsValue('auth_mode');
     }
 
     public function initSettingsData(): void
@@ -232,9 +265,17 @@ class Settings extends Model
      */
     protected function readCredential(string $key): mixed
     {
-        if (! array_key_exists($key, $this->attributes)) {
-            $this->attributes[$key] = $this->getSettingsValue($key);
+        if (array_key_exists($key, $this->attributes)) {
+            return $this->{$key};
         }
+
+        $stored = $this->getSettingsValue($key);
+
+        if ($stored === null) {
+            return null;
+        }
+
+        $this->attributes[$key] = $stored;
 
         return $this->{$key};
     }

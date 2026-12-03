@@ -26,7 +26,8 @@ return [
         'result_error' => 'Error: :message',
         'unknown_account' => 'unknown account',
         'disk_missing' => 'Filesystem disk [:disk] is not configured.',
-        'incomplete_refresh_credentials' => 'Provide the app key, app secret and refresh token together, or leave all three empty.',
+        'refresh_field_required' => 'Fill this in too, or leave all three refresh token fields empty.',
+        'token_required' => 'Enter the access token, or choose the refresh token method.',
     ],
     'field' => [
         'auth_mode' => 'Authentication method',
