@@ -25,7 +25,7 @@ beforeEach(function () {
     });
 });
 
-function testConnectionWith(array $input): void
+function testConnectionWith(array $input): array
 {
     request()->setMethod('POST');
     request()->request->replace(['Settings' => $input]);
@@ -40,7 +40,7 @@ function testConnectionWith(array $input): void
         'fields' => $model->getFieldConfig()->fields,
     ]))->bindToController();
 
-    $controller->onTestDropboxConnection();
+    return $controller->onTestDropboxConnection();
 }
 
 describe('Test connection handler', function () {
@@ -108,5 +108,26 @@ describe('Test connection handler', function () {
         ]);
 
         expect($this->tested)->toBe(['authorization_token' => 'typed-token']);
+    });
+
+    it('says the saved secrets cannot be decrypted after an APP_KEY change', function () {
+        Settings::set([
+            'auth_mode' => 'refresh_token',
+            'app_key' => 'stored-key',
+            'app_secret' => 'stored-secret',
+            'refresh_token' => 'stored-refresh',
+        ]);
+
+        useAnotherAppKey();
+
+        $response = testConnectionWith([
+            'auth_mode' => 'refresh_token',
+            'app_key' => 'stored-key',
+            'app_secret' => '__hidden__',
+            'refresh_token' => '__hidden__',
+        ]);
+
+        expect($response['result'])->toContain('cannot be decrypted')
+            ->and($this->tested)->toBeNull();
     });
 });

@@ -70,18 +70,24 @@ class Plugin extends PluginBase
 
             $form->getController()->addDynamicMethod(
                 'onTestDropboxConnection',
-                fn () => $this->renderConnectionTest(Settings::credentialsFrom($form->getSaveData())),
+                fn () => $this->renderConnectionTest($form->model, $form->getSaveData()),
             );
         });
     }
 
     /**
-     * @param  array<string, string>  $credentials
+     * @param  array<string, mixed>  $data
      * @return array<string, string>
      */
-    protected function renderConnectionTest(array $credentials): array
+    protected function renderConnectionTest(Settings $settings, array $data): array
     {
-        $result = app(ConnectionTester::class)->test($credentials);
+        $credentials = Settings::credentialsFrom($data);
+
+        $failure = $settings->decryptionFailure($credentials, $data['auth_mode'] ?? null);
+
+        $result = $failure === null
+            ? app(ConnectionTester::class)->test($credentials)
+            : ['success' => false, 'message' => $failure];
 
         $cssClass = $result['success'] ? 'text-success' : 'text-danger';
 

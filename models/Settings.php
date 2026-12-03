@@ -2,15 +2,19 @@
 
 namespace Renatio\DropboxAdapter\Models;
 
+use Illuminate\Contracts\Encryption\DecryptException;
 use October\Rain\Database\Model;
 use October\Rain\Database\Traits\Encryptable;
 use October\Rain\Database\Traits\Validation;
 use October\Rain\Exception\ValidationException;
+use RuntimeException;
 use System\Behaviors\SettingsModel;
 
 class Settings extends Model
 {
-    use Encryptable;
+    use Encryptable {
+        getEncryptableValue as decryptEncryptableValue;
+    }
     use Validation;
 
     public $implement = [SettingsModel::class];
@@ -22,6 +26,11 @@ class Settings extends Model
     protected $encryptable = ['app_secret', 'refresh_token', 'authorization_token'];
 
     public $rules = [];
+
+    /**
+     * @var array<string, true>
+     */
+    protected array $undecryptable = [];
 
     /**
      * Settings are optional, because disks may define their own credentials in
@@ -66,7 +75,47 @@ class Settings extends Model
             $values[$key] = $settings->readCredential($key);
         }
 
-        return static::credentialsFrom($values);
+        $credentials = static::credentialsFrom($values);
+
+        $failure = $settings->decryptionFailure($credentials, $values['auth_mode']);
+
+        if ($failure !== null) {
+            throw new RuntimeException($failure);
+        }
+
+        return $credentials;
+    }
+
+    /**
+     * Explains why the selected mode lacks a secret that is stored, but was encrypted
+     * with a different APP_KEY, unless a new value replaces it.
+     *
+     * @param  array<string, string>  $credentials
+     */
+    public function decryptionFailure(array $credentials, mixed $authMode): ?string
+    {
+        foreach (static::credentialKeys($authMode) as $key) {
+            if (isset($this->undecryptable[$key]) && ! isset($credentials[$key])) {
+                return trans('renatio.dropboxadapter::lang.exception.undecryptable_credentials');
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * A secret encrypted with a previous APP_KEY reads as empty, so the settings form
+     * still opens and accepts new values. Null would make the model return the ciphertext.
+     */
+    public function getEncryptableValue($key)
+    {
+        try {
+            return $this->decryptEncryptableValue($key);
+        } catch (DecryptException) {
+            $this->undecryptable[$key] = true;
+
+            return '';
+        }
     }
 
     /**
