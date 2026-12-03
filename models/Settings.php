@@ -60,17 +60,40 @@ class Settings extends Model
     {
         $settings = static::instance();
 
-        $keys = $settings->getSettingsValue('auth_mode') === 'authorization_token'
-            ? ['authorization_token']
-            : ['app_key', 'app_secret', 'refresh_token'];
+        $values = ['auth_mode' => $settings->getSettingsValue('auth_mode')];
 
-        $credentials = [];
-
-        foreach ($keys as $key) {
-            $credentials[$key] = $settings->readCredential($key);
+        foreach (static::credentialKeys($values['auth_mode']) as $key) {
+            $values[$key] = $settings->readCredential($key);
         }
 
-        return array_filter($credentials, fn ($value) => is_string($value) && trim($value) !== '');
+        return static::credentialsFrom($values);
+    }
+
+    /**
+     * Picks the credentials of the selected authentication mode, so values left in the
+     * other mode's fields are never used.
+     *
+     * @param  array<string, mixed>  $values
+     * @return array<string, string>
+     */
+    public static function credentialsFrom(array $values): array
+    {
+        $credentials = array_intersect_key($values, array_flip(static::credentialKeys($values['auth_mode'] ?? null)));
+
+        return array_filter(
+            array_map(fn ($value) => is_string($value) ? trim($value) : null, $credentials),
+            fn ($value) => $value !== null && $value !== '',
+        );
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected static function credentialKeys(mixed $authMode): array
+    {
+        return $authMode === 'authorization_token'
+            ? ['authorization_token']
+            : ['app_key', 'app_secret', 'refresh_token'];
     }
 
     /**
