@@ -96,11 +96,19 @@ class ConnectionTester
      */
     protected function describeHttpFailure(ConnectException|RequestException $exception): string
     {
-        $status = $exception instanceof RequestException ? $exception->getResponse()?->getStatusCode() : null;
+        $response = $exception instanceof RequestException ? $exception->getResponse() : null;
+
+        if ($response === null) {
+            return trans('renatio.dropboxadapter::lang.settings.connection_failed');
+        }
+
+        $status = $response->getStatusCode();
+        $summary = json_decode((string) $response->getBody(), true)['error_summary'] ?? null;
 
         return match (true) {
-            $status === null => trans('renatio.dropboxadapter::lang.settings.connection_failed'),
+            is_string($summary) && $summary !== '' => trans('renatio.dropboxadapter::lang.settings.dropbox_rejected', ['reason' => rtrim($summary, '/.')]),
             $status === 401 => trans('renatio.dropboxadapter::lang.settings.invalid_credentials'),
+            $status === 429 || $status >= 500 => trans('renatio.dropboxadapter::lang.settings.dropbox_unavailable', ['status' => $status]),
             default => trans('renatio.dropboxadapter::lang.settings.dropbox_error', ['status' => $status]),
         };
     }

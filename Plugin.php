@@ -71,7 +71,7 @@ class Plugin extends PluginBase
 
             $controller = $form->getController();
 
-            $controller->addJs('/plugins/renatio/dropboxadapter/assets/js/connection-test.js');
+            $controller->addJs('/plugins/renatio/dropboxadapter/assets/js/connection-test.js?v=1');
 
             $controller->addDynamicMethod(
                 'onTestDropboxConnection',
