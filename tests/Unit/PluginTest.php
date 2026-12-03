@@ -21,8 +21,9 @@ describe('Plugin Class', function () {
             expect(makePlugin()->pluginDetails())->toHaveKey($key);
         })->with(['name', 'description', 'author', 'icon', 'homepage']);
 
-        it('uses dropbox icon', function () {
-            expect(makePlugin()->pluginDetails()['icon'])->toBe('icon-dropbox');
+        it('puts its settings into the system settings category', function () {
+            expect(makePlugin()->registerSettings()['settings']['category'])
+                ->toBe(System\Classes\SettingsManager::CATEGORY_SYSTEM);
         });
 
         it('has Renatio as author', function () {

@@ -9,6 +9,7 @@ use Renatio\DropboxAdapter\Classes\ConnectionTester;
 use Renatio\DropboxAdapter\Models\Settings;
 use Renatio\DropboxAdapter\Providers\DropboxServiceProvider;
 use System\Classes\PluginBase;
+use System\Classes\SettingsManager;
 
 class Plugin extends PluginBase
 {
@@ -18,7 +19,7 @@ class Plugin extends PluginBase
             'name' => 'renatio.dropboxadapter::lang.plugin.name',
             'description' => 'renatio.dropboxadapter::lang.plugin.description',
             'author' => 'Renatio',
-            'icon' => 'icon-dropbox',
+            'icon' => 'octo-icon-dropbox',
             'homepage' => 'http://octobercms.com/plugin/renatio-dropboxadapter',
         ];
     }
@@ -36,8 +37,8 @@ class Plugin extends PluginBase
             'settings' => [
                 'label' => 'renatio.dropboxadapter::lang.settings.label',
                 'description' => 'renatio.dropboxadapter::lang.settings.description',
-                'category' => 'renatio.dropboxadapter::lang.settings.category',
-                'icon' => 'icon-dropbox',
+                'category' => SettingsManager::CATEGORY_SYSTEM,
+                'icon' => 'octo-icon-dropbox',
                 'class' => Settings::class,
                 'order' => 500,
                 'keywords' => 'dropbox storage backup',
