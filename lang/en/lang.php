@@ -12,7 +12,6 @@ return [
     'settings' => [
         'label' => 'Dropbox Adapter',
         'description' => 'Configure Dropbox credentials used by filesystem disks.',
-        'category' => 'System',
         'config_notice' => 'Credentials defined in config/filesystems.php take precedence over the values below. These settings are only used for disks that do not define their own credentials.',
         'auth_mode_refresh' => 'Refresh token (recommended)',
         'auth_mode_token' => 'Access token (legacy)',
