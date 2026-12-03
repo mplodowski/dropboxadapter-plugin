@@ -94,4 +94,30 @@ describe('ConnectionTester', function () {
         expect($result)->toHaveKeys(['success', 'message'])
             ->and($result['success'])->toBeFalse();
     });
+
+    it('reports a network failure without the raw HTTP client message', function () {
+        $request = new GuzzleHttp\Psr7\Request('POST', 'https://api.dropboxapi.com/2/users/get_current_account');
+
+        $result = testerWithResponses([new GuzzleHttp\Exception\ConnectException('cURL error 6: Could not resolve host api.dropboxapi.com', $request)])
+            ->test(['authorization_token' => 'valid-token']);
+
+        expect($result['success'])->toBeFalse()
+            ->and($result['message'])->not->toContain('cURL')
+            ->not->toContain('dropboxapi.com');
+    });
+
+    it('names the Dropbox error from the response body of a 401', function () {
+        $result = testerWithResponses([new Response(401, [], '{"error_summary":"missing_scope/.","error":{".tag":"missing_scope"}}')])
+            ->test(['authorization_token' => 'valid-token']);
+
+        expect($result['message'])->toContain('missing_scope');
+    });
+
+    it('advises retrying only for rate limits and server errors', function () {
+        $forbidden = testerWithResponses([new Response(403, [], '')])->test(['authorization_token' => 'token']);
+        $unavailable = testerWithResponses(array_fill(0, 5, new Response(429, [], '{"error_summary":"too_many_requests/.."}')))->test(['authorization_token' => 'token']);
+
+        expect($forbidden['message'])->not->toContain('Try again later')
+            ->and($unavailable['message'])->toContain('Try again later');
+    });
 });

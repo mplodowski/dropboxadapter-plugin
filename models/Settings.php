@@ -208,6 +208,15 @@ class Settings extends Model
     }
 
     /**
+     * @param  array<string, string>  $credentials
+     * @return list<string>
+     */
+    public static function missingCredentials(array $credentials, mixed $authMode): array
+    {
+        return array_values(array_diff(static::credentialKeys($authMode), array_keys($credentials)));
+    }
+
+    /**
      * @return list<string>
      */
     protected static function credentialKeys(mixed $authMode): array

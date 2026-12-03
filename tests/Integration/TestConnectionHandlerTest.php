@@ -127,7 +127,30 @@ describe('Test connection handler', function () {
             'refresh_token' => '',
         ]);
 
-        expect($response['result'])->toContain('cannot be decrypted')
+        expect($response['#dropboxConnectionResult'])->toContain('cannot be decrypted')
             ->and($this->tested)->toBeNull();
+    });
+
+    it('asks for the credentials of the selected mode in backend terms when none are entered', function () {
+        $response = testConnectionWith(['auth_mode' => 'authorization_token', 'authorization_token' => '']);
+
+        expect($response['#dropboxConnectionResult'])->toContain('Access token')
+            ->not->toContain('[authorization_token]')
+            ->and($this->tested)->toBeNull();
+    });
+
+    it('names the missing fields by their labels', function () {
+        $response = testConnectionWith(['auth_mode' => 'refresh_token', 'app_key' => 'key', 'app_secret' => '', 'refresh_token' => '']);
+
+        expect($response['#dropboxConnectionResult'])->toContain('App secret')
+            ->toContain('Refresh token')
+            ->not->toContain('[app_secret')
+            ->and($this->tested)->toBeNull();
+    });
+
+    it('prefixes errors with text, not only colour', function () {
+        $response = testConnectionWith(['auth_mode' => 'authorization_token', 'authorization_token' => '']);
+
+        expect($response['#dropboxConnectionResult'])->toContain('Error:');
     });
 });

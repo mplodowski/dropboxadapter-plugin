@@ -3,6 +3,9 @@
 namespace Renatio\DropboxAdapter\Classes;
 
 use GuzzleHttp\Client as GuzzleClient;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\RequestException;
+use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use Spatie\Dropbox\Client;
 use Spatie\Dropbox\Exceptions\BadRequest;
@@ -28,6 +31,10 @@ class ConnectionTester
             return $this->failure($e->getMessage());
         } catch (BadRequest $e) {
             return $this->failure($this->describeBadRequest($e));
+        } catch (ConnectException|RequestException $e) {
+            Log::warning($e);
+
+            return $this->failure($this->describeHttpFailure($e));
         } catch (Throwable $e) {
             return $this->failure($e->getMessage());
         }
@@ -82,6 +89,28 @@ class ConnectionTester
         return $exception->getMessage() !== ''
             ? $exception->getMessage()
             : trans('renatio.dropboxadapter::lang.settings.invalid_credentials');
+    }
+
+    /**
+     * The raw message holds the endpoint URL and response fragments, so it only goes to the log.
+     */
+    protected function describeHttpFailure(ConnectException|RequestException $exception): string
+    {
+        $response = $exception instanceof RequestException ? $exception->getResponse() : null;
+
+        if ($response === null) {
+            return trans('renatio.dropboxadapter::lang.settings.connection_failed');
+        }
+
+        $status = $response->getStatusCode();
+        $summary = json_decode((string) $response->getBody(), true)['error_summary'] ?? null;
+
+        return match (true) {
+            $status === 429 || $status >= 500 => trans('renatio.dropboxadapter::lang.settings.dropbox_unavailable', ['status' => $status]),
+            is_string($summary) && $summary !== '' => trans('renatio.dropboxadapter::lang.settings.dropbox_rejected', ['reason' => rtrim($summary, '/.')]),
+            $status === 401 => trans('renatio.dropboxadapter::lang.settings.invalid_credentials'),
+            default => trans('renatio.dropboxadapter::lang.settings.dropbox_error', ['status' => $status]),
+        };
     }
 
     /**
