@@ -2,6 +2,7 @@
 
 namespace Renatio\DropboxAdapter;
 
+use Backend\Models\UserRole;
 use Backend\Widgets\Form;
 use Illuminate\Support\Facades\Event;
 use Renatio\DropboxAdapter\Classes\ConnectionTester;
@@ -51,6 +52,7 @@ class Plugin extends PluginBase
             'renatio.dropboxadapter.access_settings' => [
                 'label' => 'renatio.dropboxadapter::lang.permissions.access_settings',
                 'tab' => 'renatio.dropboxadapter::lang.permissions.tab',
+                'roles' => [UserRole::CODE_DEVELOPER],
             ],
         ];
     }
