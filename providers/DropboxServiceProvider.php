@@ -72,7 +72,8 @@ class DropboxServiceProvider extends ServiceProvider
 
     /**
      * Settings live in the database, which is unavailable during install and in
-     * console contexts that run before migrations.
+     * console contexts that run before migrations. Any other failure, such as
+     * credentials that cannot be decrypted, must reach the disk's caller.
      *
      * @return array<string, string>
      */

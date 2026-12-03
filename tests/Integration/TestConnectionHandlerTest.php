@@ -123,8 +123,8 @@ describe('Test connection handler', function () {
         $response = testConnectionWith([
             'auth_mode' => 'refresh_token',
             'app_key' => 'stored-key',
-            'app_secret' => '__hidden__',
-            'refresh_token' => '__hidden__',
+            'app_secret' => '',
+            'refresh_token' => '',
         ]);
 
         expect($response['result'])->toContain('cannot be decrypted')

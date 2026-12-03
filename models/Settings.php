@@ -28,7 +28,9 @@ class Settings extends Model
     public $rules = [];
 
     /**
-     * @var array<string, true>
+     * Ciphertexts that the current APP_KEY cannot decrypt, by attribute.
+     *
+     * @var array<string, string>
      */
     protected array $undecryptable = [];
 
@@ -39,12 +41,14 @@ class Settings extends Model
      */
     public function beforeValidate(): void
     {
+        $this->keepUndecryptableSecrets();
+
         if ($this->auth_mode !== 'refresh_token') {
             return;
         }
 
         $filled = array_filter(
-            [$this->app_key, $this->app_secret, $this->refresh_token],
+            array_intersect_key($this->attributes, array_flip(['app_key', 'app_secret', 'refresh_token'])),
             fn ($value) => is_string($value) && trim($value) !== '',
         );
 
@@ -52,6 +56,19 @@ class Settings extends Model
             throw new ValidationException([
                 'app_key' => trans('renatio.dropboxadapter::lang.settings.incomplete_refresh_credentials'),
             ]);
+        }
+    }
+
+    /**
+     * The form shows such a secret as empty, so saving it unchanged must not erase a
+     * value that the original APP_KEY could still decrypt.
+     */
+    protected function keepUndecryptableSecrets(): void
+    {
+        foreach ($this->undecryptable as $key => $ciphertext) {
+            if (($this->attributes[$key] ?? '') === '') {
+                $this->attributes[$key] = $ciphertext;
+            }
         }
     }
 
@@ -103,6 +120,15 @@ class Settings extends Model
         return null;
     }
 
+    public function hasUndecryptableCredentials(): bool
+    {
+        foreach ($this->encryptable as $key) {
+            $this->readCredential($key);
+        }
+
+        return $this->undecryptable !== [];
+    }
+
     /**
      * A secret encrypted with a previous APP_KEY reads as empty, so the settings form
      * still opens and accepts new values. Null would make the model return the ciphertext.
@@ -112,7 +138,7 @@ class Settings extends Model
         try {
             return $this->decryptEncryptableValue($key);
         } catch (DecryptException) {
-            $this->undecryptable[$key] = true;
+            $this->undecryptable[$key] = $this->attributes[$key];
 
             return '';
         }

@@ -83,4 +83,46 @@ describe('Settings', function () {
             ->and($stored)->not->toContain('super-refresh')
             ->and($stored)->toContain('stored-key');
     });
+
+    it('keeps secrets it cannot decrypt when the form is saved without new values', function () {
+        (fn () => $this->hasDatabaseCache = true)->call(app('system.helper'));
+
+        Settings::set([
+            'auth_mode' => 'refresh_token',
+            'app_key' => 'stored-key',
+            'app_secret' => 'stored-secret',
+            'refresh_token' => 'stored-refresh',
+        ]);
+
+        $originalEncrypter = app('encrypter');
+
+        useAnotherAppKey();
+
+        request()->setMethod('POST');
+        request()->request->replace(['Settings' => [
+            'auth_mode' => 'refresh_token',
+            'app_key' => 'stored-key',
+            'app_secret' => '',
+            'refresh_token' => '',
+        ]]);
+
+        $settings = Settings::instance();
+        $form = new Backend\Widgets\Form(new Backend\Classes\Controller, [
+            'model' => $settings,
+            'arrayName' => 'Settings',
+            'fields' => $settings->getFieldConfig()->fields,
+        ]);
+        $settings->fill($form->getSaveData());
+        $settings->save();
+
+        app()->instance('encrypter', $originalEncrypter);
+        Crypt::clearResolvedInstance('encrypter');
+        Settings::clearInternalCache();
+
+        expect(Settings::credentials())->toBe([
+            'app_key' => 'stored-key',
+            'app_secret' => 'stored-secret',
+            'refresh_token' => 'stored-refresh',
+        ]);
+    });
 });
