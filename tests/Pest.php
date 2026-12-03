@@ -1,6 +1,9 @@
 <?php
 
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Support\Facades\Crypt;
+use Renatio\DropboxAdapter\Models\Settings;
 use Spatie\Dropbox\Client;
 use Spatie\Dropbox\TokenProvider;
 use Spatie\FlysystemDropbox\DropboxAdapter;
@@ -69,4 +72,17 @@ function mockDropboxHttp(FilesystemAdapter $disk, array $responses): ArrayObject
     $property->setValue(dropboxClient($disk), new GuzzleHttp\Client(['handler' => $stack]));
 
     return $history;
+}
+
+/**
+ * Swaps the encrypter for one with a fresh key and forgets the cached settings, as
+ * after moving a site to a server with a different APP_KEY.
+ */
+function useAnotherAppKey(): void
+{
+    $cipher = config('app.cipher');
+
+    app()->instance('encrypter', new Encrypter(Encrypter::generateKey($cipher), $cipher));
+    Crypt::clearResolvedInstance('encrypter');
+    Settings::clearInternalCache();
 }

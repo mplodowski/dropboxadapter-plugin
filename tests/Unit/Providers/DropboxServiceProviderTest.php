@@ -230,6 +230,22 @@ describe('DropboxServiceProvider', function () {
                 ->and($provider->getToken())->toBe('token-from-config');
         });
 
+        it('says the saved credentials cannot be decrypted after an APP_KEY change', function () {
+            (fn () => $this->hasDatabaseCache = true)->call(app('system.helper'));
+
+            Settings::set([
+                'auth_mode' => 'authorization_token',
+                'authorization_token' => 'token-from-settings',
+            ]);
+
+            useAnotherAppKey();
+
+            config()->set('filesystems.disks.rotated_key', ['driver' => 'dropbox']);
+
+            expect(fn () => Storage::disk('rotated_key'))
+                ->toThrow(RuntimeException::class, 'cannot be decrypted');
+        });
+
         it('still rejects a disk when neither source has credentials', function () {
             config()->set('filesystems.disks.nothing_configured', ['driver' => 'dropbox']);
 

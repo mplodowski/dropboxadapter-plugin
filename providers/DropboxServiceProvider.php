@@ -3,6 +3,7 @@
 namespace Renatio\DropboxAdapter\Providers;
 
 use GuzzleHttp\Client as GuzzleClient;
+use Illuminate\Database\QueryException;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\ServiceProvider;
@@ -12,7 +13,6 @@ use Renatio\DropboxAdapter\Classes\TemporaryUrlAdapter;
 use Renatio\DropboxAdapter\Classes\TokenProviderFactory;
 use Renatio\DropboxAdapter\Models\Settings;
 use Spatie\Dropbox\Client;
-use Throwable;
 
 class DropboxServiceProvider extends ServiceProvider
 {
@@ -72,7 +72,8 @@ class DropboxServiceProvider extends ServiceProvider
 
     /**
      * Settings live in the database, which is unavailable during install and in
-     * console contexts that run before migrations.
+     * console contexts that run before migrations. Any other failure, such as
+     * credentials that cannot be decrypted, must reach the disk's caller.
      *
      * @return array<string, string>
      */
@@ -80,7 +81,7 @@ class DropboxServiceProvider extends ServiceProvider
     {
         try {
             return Settings::credentials();
-        } catch (Throwable) {
+        } catch (QueryException) {
             return [];
         }
     }

@@ -2,15 +2,20 @@
 
 namespace Renatio\DropboxAdapter\Models;
 
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Support\Facades\Crypt;
 use October\Rain\Database\Model;
 use October\Rain\Database\Traits\Encryptable;
 use October\Rain\Database\Traits\Validation;
 use October\Rain\Exception\ValidationException;
+use RuntimeException;
 use System\Behaviors\SettingsModel;
 
 class Settings extends Model
 {
-    use Encryptable;
+    use Encryptable {
+        getEncryptableValue as decryptEncryptableValue;
+    }
     use Validation;
 
     public $implement = [SettingsModel::class];
@@ -24,26 +29,91 @@ class Settings extends Model
     public $rules = [];
 
     /**
+     * @var array<string, string>
+     */
+    protected array $undecryptable = [];
+
+    /**
      * Settings are optional, because disks may define their own credentials in
      * config/filesystems.php. Only a partially filled refresh credential set is
      * rejected, since it can never produce a working disk.
      */
     public function beforeValidate(): void
     {
+        $this->keepUndecryptableSecrets();
+
         if ($this->auth_mode !== 'refresh_token') {
             return;
         }
 
-        $filled = array_filter(
-            [$this->app_key, $this->app_secret, $this->refresh_token],
-            fn ($value) => is_string($value) && trim($value) !== '',
-        );
+        $filled = array_filter(['app_key', 'app_secret', 'refresh_token'], $this->isFilled(...));
 
         if ($filled !== [] && count($filled) < 3) {
             throw new ValidationException([
                 'app_key' => trans('renatio.dropboxadapter::lang.settings.incomplete_refresh_credentials'),
             ]);
         }
+    }
+
+    /**
+     * The form shows such a secret as empty, so a blank field in the active mode must not
+     * erase a value that the original APP_KEY could still decrypt. "Reset to Default"
+     * clears it on purpose.
+     */
+    protected function keepUndecryptableSecrets(): void
+    {
+        $this->detectUndecryptableSecrets();
+
+        $keys = static::credentialKeys($this->auth_mode);
+
+        foreach ($this->undecryptable as $key => $ciphertext) {
+            $value = $this->attributes[$key] ?? '';
+
+            if ($value === $ciphertext) {
+                continue;
+            }
+
+            if ($value === '' && in_array($key, $keys, true)) {
+                $this->attributes[$key] = $ciphertext;
+            } elseif (array_key_exists($key, $this->attributes)) {
+                unset($this->undecryptable[$key]);
+            }
+        }
+    }
+
+    /**
+     * Code may save an instance whose secrets were never read, so the stored values are
+     * checked here as well as in getEncryptableValue().
+     */
+    protected function detectUndecryptableSecrets(): void
+    {
+        foreach ($this->encryptable as $key) {
+            $stored = $this->original[$key] ?? $this->getSettingsValue($key);
+
+            if (! is_string($stored) || $stored === '' || isset($this->undecryptable[$key])) {
+                continue;
+            }
+
+            try {
+                Crypt::decrypt($stored);
+            } catch (DecryptException) {
+                $this->undecryptable[$key] = $stored;
+            }
+        }
+    }
+
+    /**
+     * A kept ciphertext counts as filled even though the current APP_KEY reads it as empty.
+     */
+    protected function isFilled(string $key): bool
+    {
+        if (isset($this->undecryptable[$key]) && ($this->attributes[$key] ?? '') === $this->undecryptable[$key]) {
+            return true;
+        }
+
+        $value = $this->{$key};
+
+        return is_string($value) && trim($value) !== '';
     }
 
     public function initSettingsData(): void
@@ -66,7 +136,58 @@ class Settings extends Model
             $values[$key] = $settings->readCredential($key);
         }
 
-        return static::credentialsFrom($values);
+        $credentials = static::credentialsFrom($values);
+
+        $failure = $settings->decryptionFailure($credentials, $values['auth_mode']);
+
+        if ($failure !== null) {
+            throw new RuntimeException($failure);
+        }
+
+        return $credentials;
+    }
+
+    /**
+     * Explains why the selected mode lacks a secret that is stored, but was encrypted
+     * with a different APP_KEY, unless a new value replaces it.
+     *
+     * @param  array<string, string>  $credentials
+     */
+    public function decryptionFailure(array $credentials, mixed $authMode): ?string
+    {
+        foreach (static::credentialKeys($authMode) as $key) {
+            if (isset($this->undecryptable[$key]) && ! isset($credentials[$key])) {
+                return trans('renatio.dropboxadapter::lang.exception.undecryptable_credentials');
+            }
+        }
+
+        return null;
+    }
+
+    public function hasUndecryptableCredentials(): bool
+    {
+        $keys = static::credentialKeys($this->getSettingsValue('auth_mode'));
+
+        foreach ($keys as $key) {
+            $this->readCredential($key);
+        }
+
+        return array_intersect_key($this->undecryptable, array_flip($keys)) !== [];
+    }
+
+    /**
+     * A secret encrypted with a previous APP_KEY reads as empty, so the settings form
+     * still opens and accepts new values. Null would make the model return the ciphertext.
+     */
+    public function getEncryptableValue($key)
+    {
+        try {
+            return $this->decryptEncryptableValue($key);
+        } catch (DecryptException) {
+            $this->undecryptable[$key] = $this->attributes[$key];
+
+            return '';
+        }
     }
 
     /**
