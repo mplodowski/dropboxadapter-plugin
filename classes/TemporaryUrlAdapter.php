@@ -3,7 +3,6 @@
 namespace Renatio\DropboxAdapter\Classes;
 
 use DateTimeInterface;
-use Spatie\Dropbox\Client;
 use Spatie\FlysystemDropbox\DropboxAdapter;
 use Throwable;
 
@@ -16,24 +15,23 @@ use Throwable;
  */
 class TemporaryUrlAdapter extends DropboxAdapter
 {
-    protected string $rootPrefix;
-
-    public function __construct(Client $client, string $prefix = '')
-    {
-        parent::__construct($client, $prefix);
-
-        $this->rootPrefix = rtrim($prefix, '/');
-    }
-
     /**
      * @param  array<string, mixed>  $options
      */
     public function getTemporaryUrl(string $path, DateTimeInterface|int|null $expiration = null, array $options = []): ?string
     {
         try {
-            return $this->getClient()->getTemporaryLink($this->rootPrefix . '/' . ltrim($path, '/'));
+            return $this->getUrl($path);
         } catch (Throwable) {
             return null;
         }
+    }
+
+    /**
+     * The inherited method asks Dropbox for the path without the configured root.
+     */
+    public function getUrl(string $path): string
+    {
+        return $this->getClient()->getTemporaryLink($this->applyPathPrefix($path));
     }
 }

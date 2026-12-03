@@ -30,12 +30,30 @@ describe('DropboxServiceProvider', function () {
                 ->toContain('dropbox_retry');
         });
 
-        it('applies the root option as a path prefix', function () {
-            $this->configureDropboxDisk('prefixed_dropbox', ['root' => '/backups']);
-
+        it('writes into the folder set by the root option', function () {
+            $this->configureDropboxDisk('prefixed_dropbox', ['root' => '/backups/']);
             $disk = Storage::disk('prefixed_dropbox');
 
-            expect($disk->path('file.zip'))->toBe('/backups/file.zip');
+            $history = mockDropboxHttp($disk, [new GuzzleHttp\Psr7\Response(200, [], json_encode(['name' => 'file.zip']))]);
+
+            $disk->put('file.zip', 'content');
+
+            $argument = json_decode($history[0]['request']->getHeaderLine('Dropbox-API-Arg'), true);
+
+            expect($argument['path'])->toBe('/backups/file.zip');
+        });
+
+        it('asks for the same rooted path from url() as from temporaryUrl()', function () {
+            $this->configureDropboxDisk('rooted_url_disk', ['root' => '/backups']);
+            $disk = Storage::disk('rooted_url_disk');
+
+            $history = mockDropboxHttp($disk, [new GuzzleHttp\Psr7\Response(200, [], json_encode(['link' => 'https://example.test/x']))]);
+
+            $disk->url('backup.zip');
+
+            $body = json_decode((string) $history[0]['request']->getBody(), true);
+
+            expect($body['path'])->toBe('/backups/backup.zip');
         });
     });
 
