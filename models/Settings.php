@@ -78,9 +78,11 @@ class Settings extends Model
      */
     public static function credentialsFrom(array $values): array
     {
+        $credentials = array_intersect_key($values, array_flip(static::credentialKeys($values['auth_mode'] ?? null)));
+
         return array_filter(
-            array_intersect_key($values, array_flip(static::credentialKeys($values['auth_mode'] ?? null))),
-            fn ($value) => is_string($value) && trim($value) !== '',
+            array_map(fn ($value) => is_string($value) ? trim($value) : null, $credentials),
+            fn ($value) => $value !== null && $value !== '',
         );
     }
 

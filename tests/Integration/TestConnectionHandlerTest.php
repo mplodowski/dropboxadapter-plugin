@@ -100,4 +100,13 @@ describe('Test connection handler', function () {
 
         expect($this->tested)->toBe(['authorization_token' => 'typed-token']);
     });
+
+    it('tests a pasted token without surrounding whitespace, as a save would store it', function () {
+        testConnectionWith([
+            'auth_mode' => 'authorization_token',
+            'authorization_token' => " typed-token\n",
+        ]);
+
+        expect($this->tested)->toBe(['authorization_token' => 'typed-token']);
+    });
 });
