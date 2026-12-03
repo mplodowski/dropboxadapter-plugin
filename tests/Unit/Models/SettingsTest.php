@@ -145,7 +145,23 @@ describe('Settings', function () {
         ]);
     });
 
-    it('lets the admin clear undecryptable credentials by emptying every field', function () {
+    it('keeps an access token it cannot decrypt when the form is saved unchanged', function () {
+        $originalEncrypter = seedSettingsUnderAnotherKey([
+            'auth_mode' => 'authorization_token',
+            'authorization_token' => 'stored-token',
+        ]);
+
+        saveSettingsFormWith([
+            'auth_mode' => 'authorization_token',
+            'authorization_token' => '',
+        ]);
+
+        restoreEncrypter($originalEncrypter);
+
+        expect(Settings::credentials())->toBe(['authorization_token' => 'stored-token']);
+    });
+
+    it('saves other changes after an undecryptable secret was read on the same instance', function () {
         seedSettingsUnderAnotherKey([
             'auth_mode' => 'refresh_token',
             'app_key' => 'stored-key',
@@ -153,17 +169,23 @@ describe('Settings', function () {
             'refresh_token' => 'stored-refresh',
         ]);
 
-        saveSettingsFormWith([
+        expect(fn () => Settings::credentials())->toThrow(RuntimeException::class);
+
+        expect(Settings::set('app_key', 'other-key'))->toBeTrue();
+    });
+
+    it('lets Reset to Default clear credentials it cannot decrypt', function () {
+        seedSettingsUnderAnotherKey([
             'auth_mode' => 'refresh_token',
-            'app_key' => '',
-            'app_secret' => '',
-            'refresh_token' => '',
+            'app_key' => 'stored-key',
+            'app_secret' => 'stored-secret',
+            'refresh_token' => 'stored-refresh',
         ]);
 
+        Settings::instance()->resetDefault();
         Settings::clearInternalCache();
 
-        expect(Settings::credentials())->toBe([])
-            ->and(Settings::instance()->hasUndecryptableCredentials())->toBeFalse();
+        expect(Settings::credentials())->toBe([]);
     });
 
     it('drops the undecryptable secrets of the mode the admin switched away from', function () {

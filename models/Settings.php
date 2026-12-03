@@ -55,18 +55,22 @@ class Settings extends Model
     }
 
     /**
-     * The form shows such a secret as empty, so saving the active mode unchanged must
-     * not erase a value that the original APP_KEY could still decrypt. Emptying every
-     * field of the mode clears it on purpose.
+     * The form shows such a secret as empty, so a blank field in the active mode must not
+     * erase a value that the original APP_KEY could still decrypt. "Reset to Default"
+     * clears it on purpose.
      */
     protected function keepUndecryptableSecrets(): void
     {
         $keys = static::credentialKeys($this->auth_mode);
 
-        $submitted = array_filter($keys, $this->isFilled(...));
-
         foreach ($this->undecryptable as $key => $ciphertext) {
-            if ($submitted !== [] && in_array($key, $keys, true) && ! in_array($key, $submitted, true)) {
+            $value = $this->attributes[$key] ?? '';
+
+            if ($value === $ciphertext) {
+                continue;
+            }
+
+            if ($value === '' && in_array($key, $keys, true)) {
                 $this->attributes[$key] = $ciphertext;
             } else {
                 unset($this->undecryptable[$key]);
@@ -86,6 +90,11 @@ class Settings extends Model
         $value = $this->{$key};
 
         return is_string($value) && trim($value) !== '';
+    }
+
+    public function beforeSave(): void
+    {
+        $this->keepUndecryptableSecrets();
     }
 
     public function initSettingsData(): void
