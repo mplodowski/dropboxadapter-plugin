@@ -94,4 +94,15 @@ describe('ConnectionTester', function () {
         expect($result)->toHaveKeys(['success', 'message'])
             ->and($result['success'])->toBeFalse();
     });
+
+    it('reports a network failure without the raw HTTP client message', function () {
+        $request = new GuzzleHttp\Psr7\Request('POST', 'https://api.dropboxapi.com/2/users/get_current_account');
+
+        $result = testerWithResponses([new GuzzleHttp\Exception\ConnectException('cURL error 6: Could not resolve host api.dropboxapi.com', $request)])
+            ->test(['authorization_token' => 'valid-token']);
+
+        expect($result['success'])->toBeFalse()
+            ->and($result['message'])->not->toContain('cURL')
+            ->not->toContain('dropboxapi.com');
+    });
 });
