@@ -187,4 +187,14 @@ describe('Settings', function () {
         expect(Settings::credentials())->toBe(['authorization_token' => 'new-token'])
             ->and(Settings::instance()->hasUndecryptableCredentials())->toBeFalse();
     });
+
+    it('rejects a refresh credential made only of spaces', function () {
+        $settings = Settings::instance();
+        $settings->auth_mode = 'refresh_token';
+        $settings->app_key = 'key';
+        $settings->app_secret = '   ';
+        $settings->refresh_token = 'refresh';
+
+        expect(fn () => $settings->save())->toThrow(ValidationException::class);
+    });
 });

@@ -45,10 +45,7 @@ class Settings extends Model
             return;
         }
 
-        $filled = array_filter(
-            array_intersect_key($this->attributes, array_flip(['app_key', 'app_secret', 'refresh_token'])),
-            fn ($value) => is_string($value) && trim($value) !== '',
-        );
+        $filled = array_filter(['app_key', 'app_secret', 'refresh_token'], $this->isFilled(...));
 
         if ($filled !== [] && count($filled) < 3) {
             throw new ValidationException([
@@ -66,18 +63,29 @@ class Settings extends Model
     {
         $keys = static::credentialKeys($this->auth_mode);
 
-        $submitted = array_filter(
-            array_intersect_key($this->attributes, array_flip($keys)),
-            fn ($value) => is_string($value) && trim($value) !== '',
-        );
+        $submitted = array_filter($keys, $this->isFilled(...));
 
         foreach ($this->undecryptable as $key => $ciphertext) {
-            if ($submitted !== [] && in_array($key, $keys, true) && ! isset($submitted[$key])) {
+            if ($submitted !== [] && in_array($key, $keys, true) && ! in_array($key, $submitted, true)) {
                 $this->attributes[$key] = $ciphertext;
             } else {
                 unset($this->undecryptable[$key]);
             }
         }
+    }
+
+    /**
+     * A kept ciphertext counts as filled even though the current APP_KEY reads it as empty.
+     */
+    protected function isFilled(string $key): bool
+    {
+        if (isset($this->undecryptable[$key]) && ($this->attributes[$key] ?? '') === $this->undecryptable[$key]) {
+            return true;
+        }
+
+        $value = $this->{$key};
+
+        return is_string($value) && trim($value) !== '';
     }
 
     public function initSettingsData(): void
