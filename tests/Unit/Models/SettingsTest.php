@@ -3,6 +3,43 @@
 use October\Rain\Exception\ValidationException;
 use Renatio\DropboxAdapter\Models\Settings;
 
+function saveSettingsFormWith(array $input): Settings
+{
+    request()->setMethod('POST');
+    request()->request->replace(['Settings' => $input]);
+
+    $settings = Settings::instance();
+    $form = new Backend\Widgets\Form(new Backend\Classes\Controller, [
+        'model' => $settings,
+        'arrayName' => 'Settings',
+        'fields' => $settings->getFieldConfig()->fields,
+    ]);
+    $settings->fill($form->getSaveData());
+    $settings->save();
+
+    return $settings;
+}
+
+function seedSettingsUnderAnotherKey(array $values): Illuminate\Contracts\Encryption\Encrypter
+{
+    (fn () => $this->hasDatabaseCache = true)->call(app('system.helper'));
+
+    Settings::set($values);
+
+    $originalEncrypter = app('encrypter');
+
+    useAnotherAppKey();
+
+    return $originalEncrypter;
+}
+
+function restoreEncrypter(Illuminate\Contracts\Encryption\Encrypter $encrypter): void
+{
+    app()->instance('encrypter', $encrypter);
+    Crypt::clearResolvedInstance('encrypter');
+    Settings::clearInternalCache();
+}
+
 describe('Settings', function () {
     it('returns refresh credentials when that mode is selected', function () {
         Settings::set([
@@ -85,44 +122,69 @@ describe('Settings', function () {
     });
 
     it('keeps secrets it cannot decrypt when the form is saved without new values', function () {
-        (fn () => $this->hasDatabaseCache = true)->call(app('system.helper'));
-
-        Settings::set([
+        $originalEncrypter = seedSettingsUnderAnotherKey([
             'auth_mode' => 'refresh_token',
             'app_key' => 'stored-key',
             'app_secret' => 'stored-secret',
             'refresh_token' => 'stored-refresh',
         ]);
 
-        $originalEncrypter = app('encrypter');
-
-        useAnotherAppKey();
-
-        request()->setMethod('POST');
-        request()->request->replace(['Settings' => [
+        saveSettingsFormWith([
             'auth_mode' => 'refresh_token',
             'app_key' => 'stored-key',
             'app_secret' => '',
             'refresh_token' => '',
-        ]]);
-
-        $settings = Settings::instance();
-        $form = new Backend\Widgets\Form(new Backend\Classes\Controller, [
-            'model' => $settings,
-            'arrayName' => 'Settings',
-            'fields' => $settings->getFieldConfig()->fields,
         ]);
-        $settings->fill($form->getSaveData());
-        $settings->save();
 
-        app()->instance('encrypter', $originalEncrypter);
-        Crypt::clearResolvedInstance('encrypter');
-        Settings::clearInternalCache();
+        restoreEncrypter($originalEncrypter);
 
         expect(Settings::credentials())->toBe([
             'app_key' => 'stored-key',
             'app_secret' => 'stored-secret',
             'refresh_token' => 'stored-refresh',
         ]);
+    });
+
+    it('lets the admin clear undecryptable credentials by emptying every field', function () {
+        seedSettingsUnderAnotherKey([
+            'auth_mode' => 'refresh_token',
+            'app_key' => 'stored-key',
+            'app_secret' => 'stored-secret',
+            'refresh_token' => 'stored-refresh',
+        ]);
+
+        saveSettingsFormWith([
+            'auth_mode' => 'refresh_token',
+            'app_key' => '',
+            'app_secret' => '',
+            'refresh_token' => '',
+        ]);
+
+        Settings::clearInternalCache();
+
+        expect(Settings::credentials())->toBe([])
+            ->and(Settings::instance()->hasUndecryptableCredentials())->toBeFalse();
+    });
+
+    it('drops the undecryptable secrets of the mode the admin switched away from', function () {
+        seedSettingsUnderAnotherKey([
+            'auth_mode' => 'refresh_token',
+            'app_key' => 'stored-key',
+            'app_secret' => 'stored-secret',
+            'refresh_token' => 'stored-refresh',
+        ]);
+
+        saveSettingsFormWith([
+            'auth_mode' => 'authorization_token',
+            'app_key' => 'stored-key',
+            'app_secret' => '',
+            'refresh_token' => '',
+            'authorization_token' => 'new-token',
+        ]);
+
+        Settings::clearInternalCache();
+
+        expect(Settings::credentials())->toBe(['authorization_token' => 'new-token'])
+            ->and(Settings::instance()->hasUndecryptableCredentials())->toBeFalse();
     });
 });

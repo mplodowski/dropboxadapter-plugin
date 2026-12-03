@@ -28,8 +28,6 @@ class Settings extends Model
     public $rules = [];
 
     /**
-     * Ciphertexts that the current APP_KEY cannot decrypt, by attribute.
-     *
      * @var array<string, string>
      */
     protected array $undecryptable = [];
@@ -60,14 +58,24 @@ class Settings extends Model
     }
 
     /**
-     * The form shows such a secret as empty, so saving it unchanged must not erase a
-     * value that the original APP_KEY could still decrypt.
+     * The form shows such a secret as empty, so saving the active mode unchanged must
+     * not erase a value that the original APP_KEY could still decrypt. Emptying every
+     * field of the mode clears it on purpose.
      */
     protected function keepUndecryptableSecrets(): void
     {
+        $keys = static::credentialKeys($this->auth_mode);
+
+        $submitted = array_filter(
+            array_intersect_key($this->attributes, array_flip($keys)),
+            fn ($value) => is_string($value) && trim($value) !== '',
+        );
+
         foreach ($this->undecryptable as $key => $ciphertext) {
-            if (($this->attributes[$key] ?? '') === '') {
+            if ($submitted !== [] && in_array($key, $keys, true) && ! isset($submitted[$key])) {
                 $this->attributes[$key] = $ciphertext;
+            } else {
+                unset($this->undecryptable[$key]);
             }
         }
     }
@@ -122,11 +130,13 @@ class Settings extends Model
 
     public function hasUndecryptableCredentials(): bool
     {
-        foreach ($this->encryptable as $key) {
+        $keys = static::credentialKeys($this->getSettingsValue('auth_mode'));
+
+        foreach ($keys as $key) {
             $this->readCredential($key);
         }
 
-        return $this->undecryptable !== [];
+        return array_intersect_key($this->undecryptable, array_flip($keys)) !== [];
     }
 
     /**
