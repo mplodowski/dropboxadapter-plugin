@@ -3,8 +3,10 @@
 use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\Psr7\NoSeekStream;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
+use GuzzleHttp\Psr7\Utils;
 use Renatio\DropboxAdapter\Classes\RetryHandler;
 
 /**
@@ -131,4 +133,28 @@ describe('RetryHandler', function () {
 
         expect($delays->getArrayCopy())->toBe([1000]);
     });
+
+    it('does not resend a body it cannot rewind, which would upload an empty file', function () {
+        [$client, $delays] = retryingClient([new Response(503), new Response(200)]);
+
+        $response = $client->request('POST', 'https://content.dropboxapi.com/2/files/upload', [
+            'body' => new NoSeekStream(Utils::streamFor('HELLO WORLD')),
+            'http_errors' => false,
+        ]);
+
+        expect($response->getStatusCode())->toBe(503)
+            ->and($delays)->toHaveCount(0);
+    });
+
+    it('does not resend a body it cannot rewind even when the connection never opened', function () {
+        $request = new Request('POST', 'https://content.dropboxapi.com/2/files/upload', [], new NoSeekStream(Utils::streamFor('HELLO WORLD')));
+        [$client, $delays] = retryingClient([
+            new ConnectException('cURL error 6: Could not resolve host', $request, null, ['errno' => 6, 'pretransfer_time' => 0.0]),
+            new Response(200),
+        ]);
+
+        expect(fn () => $client->send($request))->toThrow(ConnectException::class)
+            ->and($delays)->toHaveCount(0);
+    });
+
 });

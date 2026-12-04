@@ -57,7 +57,8 @@ class RetryHandler
             ?ResponseInterface $response = null,
             ?TransferException $exception = null,
         ): bool {
-            if ($retries >= self::MAX_RETRIES) {
+            // A non-seekable body cannot be rewound, and Guzzle reads a small one before connecting, so a resend is empty.
+            if ($retries >= self::MAX_RETRIES || ! $request->getBody()->isSeekable()) {
                 return false;
             }
 

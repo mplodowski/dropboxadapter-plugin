@@ -2,7 +2,6 @@
 
 namespace Renatio\DropboxAdapter\Classes;
 
-use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\ClientException;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
@@ -35,7 +34,7 @@ class RefreshTokenProvider implements RefreshableTokenProvider
         ?ClientInterface $httpClient = null,
         protected ?CacheRepository $cache = null,
     ) {
-        $this->httpClient = $httpClient ?? new GuzzleClient(['handler' => RetryHandler::stack()]);
+        $this->httpClient = $httpClient ?? (new HttpClientFactory)->forDisk();
     }
 
     public function getToken(): string
