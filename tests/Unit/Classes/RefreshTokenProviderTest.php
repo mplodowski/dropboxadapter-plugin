@@ -44,12 +44,12 @@ function makeProvider(array $responses, ?Repository $cache = null): array
     return [$provider, $history];
 }
 
-function unauthorizedException(): ClientException
+function unauthorizedException(string $tag = 'expired_access_token'): ClientException
 {
     return new ClientException(
         'Unauthorized',
         new Request('POST', 'https://api.dropboxapi.com/2/files/list_folder'),
-        new Response(401, [], '{"error_summary":"expired_access_token/"}'),
+        new Response(401, [], json_encode(['error_summary' => "{$tag}/", 'error' => ['.tag' => $tag]])),
     );
 }
 
@@ -145,4 +145,55 @@ describe('RefreshTokenProvider', function () {
 
         expect(fn () => $provider->getToken())->toThrow(RuntimeException::class);
     });
+
+    it('explains a rejected refresh token instead of failing on the API error parser', function () {
+        [$provider] = makeProvider([
+            new Response(400, [], '{"error":"invalid_grant","error_description":"refresh token is invalid or revoked"}'),
+        ]);
+
+        expect(fn () => $provider->getToken())->toThrow(
+            RuntimeException::class,
+            'Dropbox rejected the refresh token (invalid_grant: refresh token is invalid or revoked).',
+        );
+    });
+
+    it('does not fetch a new token when the app lacks a permission', function () {
+        [$provider, $history] = makeProvider([tokenResponse('valid-token')]);
+        $provider->getToken();
+
+        expect($provider->refresh(unauthorizedException('missing_scope')))->toBeFalse()
+            ->and($provider->getToken())->toBe('valid-token')
+            ->and($history)->toHaveCount(1);
+    });
+
+    it('reports a throttled token endpoint as an HTTP error, not as a rejected refresh token', function () {
+        [$provider] = makeProvider([new Response(429, [], '{"error":"too_many_requests","error_description":"Too many requests"}')]);
+
+        expect(fn () => $provider->getToken())->toThrow(ClientException::class);
+    });
+
+    it('points at the app key and secret when Dropbox rejects the client', function () {
+        [$provider] = makeProvider([
+            new Response(400, [], '{"error":"invalid_client","error_description":"Invalid client_id or client_secret"}'),
+        ]);
+
+        expect(fn () => $provider->getToken())->toThrow(RuntimeException::class, 'app key and app secret');
+    });
+
+    it('renews the token on a 401 that carries only an error summary or no body', function (string $body) {
+        [$provider] = makeProvider([tokenResponse('stale-token'), tokenResponse('renewed-token')]);
+        $provider->getToken();
+
+        $exception = new ClientException(
+            'Unauthorized',
+            new Request('POST', 'https://content.dropboxapi.com/2/files/upload'),
+            new Response(401, [], $body),
+        );
+
+        expect($provider->refresh($exception))->toBeTrue()
+            ->and($provider->getToken())->toBe('renewed-token');
+    })->with([
+        'error summary only' => ['{"error_summary":"expired_access_token/"}'],
+        'empty body' => [''],
+    ]);
 });
