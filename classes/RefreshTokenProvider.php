@@ -25,6 +25,12 @@ class RefreshTokenProvider implements RefreshableTokenProvider
      */
     protected const REJECTION_TTL = 60;
 
+    /**
+     * Errors that repeat until someone changes the credentials, unlike invalid_request or
+     * temporarily_unavailable.
+     */
+    protected const DEFINITIVE_REJECTIONS = ['invalid_grant', 'invalid_client', 'unauthorized_client'];
+
     protected ClientInterface $httpClient;
 
     public function __construct(
@@ -43,12 +49,6 @@ class RefreshTokenProvider implements RefreshableTokenProvider
 
         if (is_string($cached) && $cached !== '') {
             return $cached;
-        }
-
-        $rejection = $this->cache()->get($this->rejectionKey());
-
-        if (is_string($rejection) && $rejection !== '') {
-            throw new RuntimeException($rejection);
         }
 
         return $this->fetchToken();
@@ -80,8 +80,24 @@ class RefreshTokenProvider implements RefreshableTokenProvider
         return true;
     }
 
+    /**
+     * Makes the next request ask Dropbox, as a connection test should after the
+     * credentials were fixed in the App Console.
+     */
+    public function forgetCachedState(): void
+    {
+        $this->cache()->forget($this->cacheKey());
+        $this->cache()->forget($this->rejectionKey());
+    }
+
     protected function fetchToken(): string
     {
+        $cached = $this->cache()->get($this->rejectionKey());
+
+        if (is_array($cached) && is_string($cached['error'] ?? null) && is_string($cached['reason'] ?? null)) {
+            throw $this->rejectionException($cached['error'], $cached['reason']);
+        }
+
         try {
             $response = $this->httpClient->request('POST', self::TOKEN_ENDPOINT, [
                 'auth' => [$this->appKey, $this->appSecret],
@@ -91,15 +107,17 @@ class RefreshTokenProvider implements RefreshableTokenProvider
                 ],
             ]);
         } catch (ClientException $exception) {
-            $failure = $this->tokenEndpointFailure($exception);
+            $rejection = $this->oauthRejection($exception);
 
-            if ($failure === null) {
+            if ($rejection === null) {
                 throw $exception;
             }
 
-            $this->cache()->put($this->rejectionKey(), $failure->getMessage(), self::REJECTION_TTL);
+            if (in_array($rejection['error'], self::DEFINITIVE_REJECTIONS, true)) {
+                rescue(fn () => $this->cache()->put($this->rejectionKey(), $rejection, self::REJECTION_TTL), report: false);
+            }
 
-            throw $failure;
+            throw $this->rejectionException($rejection['error'], $rejection['reason'], $exception);
         }
 
         $payload = json_decode((string) $response->getBody(), true);
@@ -111,6 +129,7 @@ class RefreshTokenProvider implements RefreshableTokenProvider
         }
 
         $this->cache()->put($this->cacheKey(), $token, $this->tokenLifetime($payload));
+        $this->cache()->forget($this->rejectionKey());
 
         return $token;
     }
@@ -119,8 +138,10 @@ class RefreshTokenProvider implements RefreshableTokenProvider
      * The Dropbox client would hand an OAuth rejection to its API error parser, which expects
      * an error_summary that OAuth error responses do not have. Anything else, such as a 429,
      * stays an HTTP error.
+     *
+     * @return array{error: string, reason: string}|null
      */
-    protected function tokenEndpointFailure(ClientException $exception): ?RuntimeException
+    protected function oauthRejection(ClientException $exception): ?array
     {
         $response = $exception->getResponse();
 
@@ -136,17 +157,24 @@ class RefreshTokenProvider implements RefreshableTokenProvider
         }
 
         $description = $body['error_description'] ?? null;
-        $reason = is_string($description) && $description !== '' ? "{$error}: {$description}" : $error;
 
+        return [
+            'error' => $error,
+            'reason' => is_string($description) && $description !== '' ? "{$error}: {$description}" : $error,
+        ];
+    }
+
+    protected function rejectionException(string $error, string $reason, ?ClientException $previous = null): RuntimeException
+    {
         $key = match ($error) {
             'invalid_grant' => 'refresh_token_rejected',
-            'invalid_client' => 'app_credentials_rejected',
+            'invalid_client', 'unauthorized_client' => 'app_credentials_rejected',
             default => 'token_request_rejected',
         };
 
         return new RuntimeException(
             trans("renatio.dropboxadapter::lang.exception.{$key}", ['reason' => $reason]),
-            previous: $exception,
+            previous: $previous,
         );
     }
 
@@ -166,7 +194,7 @@ class RefreshTokenProvider implements RefreshableTokenProvider
 
     protected function cacheKey(): string
     {
-        return 'renatio.dropboxadapter.token.' . sha1($this->appKey . $this->refreshToken);
+        return 'renatio.dropboxadapter.token.' . sha1(implode("\0", [$this->appKey, $this->appSecret, $this->refreshToken]));
     }
 
     /**

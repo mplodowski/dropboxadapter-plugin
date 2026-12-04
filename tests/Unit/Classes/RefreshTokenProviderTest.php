@@ -131,6 +131,7 @@ describe('RefreshTokenProvider', function () {
         /** @var Repository&MockInterface $cache */
         $cache = Mockery::mock(Repository::class);
         $cache->shouldReceive('get')->andReturnNull();
+        $cache->shouldReceive('forget')->andReturnTrue();
         $cache->shouldReceive('put')
             ->once()
             ->with(Mockery::any(), 'ttl-token', 13800)
@@ -207,6 +208,51 @@ describe('RefreshTokenProvider', function () {
         );
 
         expect($replaced->getToken())->toBe('fresh-token');
+    });
+
+    it('does not remember an error that may pass, such as temporarily_unavailable', function () {
+        [$provider] = makeProvider([
+            new Response(400, [], '{"error":"temporarily_unavailable"}'),
+            tokenResponse('recovered-token'),
+        ]);
+
+        expect(fn () => $provider->getToken())->toThrow(RuntimeException::class)
+            ->and($provider->getToken())->toBe('recovered-token');
+    });
+
+    it('does not ask Dropbox to renew an expired token while a rejection is remembered', function () {
+        [$provider, $history] = makeProvider([
+            tokenResponse('stale-token'),
+            new Response(400, [], '{"error":"invalid_grant"}'),
+        ]);
+        $provider->getToken();
+
+        expect(fn () => $provider->refresh(unauthorizedException()))->toThrow(RuntimeException::class)
+            ->and(fn () => $provider->refresh(unauthorizedException()))->toThrow(RuntimeException::class)
+            ->and($history)->toHaveCount(2);
+    });
+
+    it('explains a remembered rejection in the current language', function () {
+        [$provider] = makeProvider([new Response(400, [], '{"error":"invalid_grant"}')]);
+
+        app()->setLocale('pl');
+        expect(fn () => $provider->getToken())->toThrow(RuntimeException::class, 'Dropbox odrzucił token odświeżania');
+
+        app()->setLocale('en');
+        expect(fn () => $provider->getToken())->toThrow(RuntimeException::class, 'Dropbox rejected the refresh token');
+    });
+
+    it('lets a connection test clear a remembered rejection for the disk', function () {
+        $cache = new Repository(new ArrayStore);
+
+        [$disk] = makeProvider([new Response(400, [], '{"error":"invalid_client"}')], $cache);
+        expect(fn () => $disk->getToken())->toThrow(RuntimeException::class);
+
+        [$test] = makeProvider([tokenResponse('working-token')], $cache);
+        $test->forgetCachedState();
+
+        expect($test->getToken())->toBe('working-token')
+            ->and($disk->getToken())->toBe('working-token');
     });
 
     it('renews the token on a 401 that carries only an error summary or no body', function (string $body) {

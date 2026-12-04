@@ -3,7 +3,6 @@
 namespace Renatio\DropboxAdapter\Classes;
 
 use GuzzleHttp\ClientInterface;
-use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use InvalidArgumentException;
 use Spatie\Dropbox\TokenProvider;
 
@@ -12,7 +11,7 @@ class TokenProviderFactory
     /**
      * @param  array<string, mixed>  $config
      */
-    public function make(array $config, ?ClientInterface $httpClient = null, ?CacheRepository $cache = null): TokenProvider|string
+    public function make(array $config, ?ClientInterface $httpClient = null): TokenProvider|string
     {
         $refreshCredentials = [
             'app_key' => $this->stringOrNull($config, 'app_key'),
@@ -21,7 +20,7 @@ class TokenProviderFactory
         ];
 
         if (! in_array(null, $refreshCredentials, true)) {
-            return $this->makeRefreshTokenProvider($refreshCredentials, $httpClient, $cache);
+            return $this->makeRefreshTokenProvider($refreshCredentials, $httpClient);
         }
 
         $authorizationToken = $this->stringOrNull($config, 'authorization_token');
@@ -31,7 +30,7 @@ class TokenProviderFactory
         }
 
         if (array_filter($refreshCredentials) !== []) {
-            return $this->makeRefreshTokenProvider($refreshCredentials, $httpClient, $cache);
+            return $this->makeRefreshTokenProvider($refreshCredentials, $httpClient);
         }
 
         throw new InvalidArgumentException(
@@ -42,7 +41,7 @@ class TokenProviderFactory
     /**
      * @param  array{app_key: ?string, app_secret: ?string, refresh_token: ?string}  $credentials
      */
-    protected function makeRefreshTokenProvider(array $credentials, ?ClientInterface $httpClient, ?CacheRepository $cache): RefreshTokenProvider
+    protected function makeRefreshTokenProvider(array $credentials, ?ClientInterface $httpClient): RefreshTokenProvider
     {
         $missing = array_keys($credentials, null, true);
 
@@ -59,7 +58,6 @@ class TokenProviderFactory
             $credentials['app_secret'],
             $credentials['refresh_token'],
             $httpClient,
-            $cache,
         );
     }
 

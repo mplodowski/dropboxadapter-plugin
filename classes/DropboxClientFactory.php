@@ -3,8 +3,6 @@
 namespace Renatio\DropboxAdapter\Classes;
 
 use GuzzleHttp\Client as GuzzleClient;
-use Illuminate\Cache\ArrayStore;
-use Illuminate\Cache\Repository;
 use Spatie\Dropbox\Client;
 
 class DropboxClientFactory
@@ -18,21 +16,25 @@ class DropboxClientFactory
     }
 
     /**
-     * A private cache makes every test ask Dropbox, instead of answering with a token or a
-     * rejection that the disk cached before the credentials were fixed.
-     *
      * @param  array<string, mixed>  $config
      */
     public function forConnectionTest(array $config): Client
     {
-        return $this->make($config, app(HttpClientFactory::class)->forConnectionTest(), new Repository(new ArrayStore));
+        $httpClient = app(HttpClientFactory::class)->forConnectionTest();
+        $tokenProvider = (new TokenProviderFactory)->make($config, $httpClient);
+
+        if ($tokenProvider instanceof RefreshTokenProvider) {
+            $tokenProvider->forgetCachedState();
+        }
+
+        return new Client($tokenProvider, $httpClient);
     }
 
     /**
      * @param  array<string, mixed>  $config
      */
-    protected function make(array $config, GuzzleClient $httpClient, ?Repository $cache = null): Client
+    protected function make(array $config, GuzzleClient $httpClient): Client
     {
-        return new Client((new TokenProviderFactory)->make($config, $httpClient, $cache), $httpClient);
+        return new Client((new TokenProviderFactory)->make($config, $httpClient), $httpClient);
     }
 }
