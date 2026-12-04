@@ -1,30 +1,74 @@
 # Dropbox Adapter Plugin
 
-Dropbox v2 API filesystem adapter plugin for OctoberCMS.
+Dropbox v2 API filesystem adapter for [October CMS](https://octobercms.com).
 
 > **Important note:** This plugin is primarily intended as a storage option for the
-> [BackupManager plugin](https://octobercms.com/plugin/renatio-backupmanager). Using Dropbox for the `media` and
-> `uploads` disks is not supported — see [Media and uploads disks](#media-and-uploads-disks).
+> [Backup Manager plugin](https://octobercms.com/plugin/renatio-backupmanager). Using Dropbox for the `media` and
+> `uploads` disks is not supported, see [Media and uploads disks](#media-and-uploads-disks).
+
+## Features
+
+* A `dropbox` filesystem driver for `config/filesystems.php`
+* OAuth2 refresh tokens, renewed automatically
+* Credentials stored encrypted in the backend settings, with a connection test
+* Retries for throttled and transient Dropbox failures
+* Temporary download links through `Storage::disk('dropbox')->temporaryUrl()`
+
+## Requirements
+
+This plugin requires PHP 8.0 and October CMS 3.0 or higher.
 
 ## Installation
 
-There are couple ways to install this plugin.
+There are a couple of ways to install this plugin.
 
-1. Use October [Marketplace](http://octobercms.com/help/site/marketplace) and __Add to project__ button.
-2. Use October backend area *Settings > System > Updates & Plugins > Install Plugins* and type __Renatio.DropboxAdapter__.
-3. Use `php artisan plugin:install Renatio.DropboxAdapter` command.
-4. Use `composer require renatio/dropboxadapter-plugin` in project root.
+1. Use the October [Marketplace](https://octobercms.com/help/site/marketplace) and the __Add to project__ button.
+2. Use the October backend area *Settings > System > Updates & Plugins > Install Plugins* and type
+   __Renatio.DropboxAdapter__.
+3. Use the `php artisan plugin:install Renatio.DropboxAdapter` command.
+4. Use `composer require renatio/dropboxadapter-plugin` in the project root.
+
+## Permissions
+
+The backend settings page needs the **Manage Dropbox settings** permission, on the **Dropbox Adapter** tab of
+**Settings → Team → Role Permissions**. The Developer role has it by default; super users bypass it.
+
+## Creating a Dropbox app
+
+1. Create an app in the [App Console](https://www.dropbox.com/developers/apps) with the **Scoped access** API.
+2. Choose the access type:
+   * **App folder**: the app sees only `Apps/<app name>` in your Dropbox. Recommended for backups.
+   * **Full Dropbox**: the app sees every file in the account.
+3. On the **Permissions** tab enable `files.metadata.read`, `files.metadata.write`, `files.content.read`,
+   `files.content.write` and `account_info.read` (used by the connection test), then click **Submit**. Without
+   `files.content.write` every upload fails with `missing_scope`.
+
+Change the permissions before you generate a token: a token keeps the permissions it was issued with.
+
+## Getting a refresh token
+
+You need the **App key** and **App secret** from the app's **Settings** tab.
+
+1. Open this address in a browser, with your app key in place of `APP_KEY`, and allow access:
+
+   ```
+   https://www.dropbox.com/oauth2/authorize?client_id=APP_KEY&response_type=code&token_access_type=offline
+   ```
+
+2. Copy the access code Dropbox shows and exchange it within a few minutes:
+
+   ```bash
+   curl https://api.dropbox.com/oauth2/token \
+       -d code=ACCESS_CODE \
+       -d grant_type=authorization_code \
+       -u APP_KEY:APP_SECRET
+   ```
+
+3. Keep the `refresh_token` value from the response. It does not expire until you revoke the app's access.
 
 ## Configuration
 
-Create a Dropbox app in the [App Console](https://www.dropbox.com/developers/apps). The plugin supports two ways of
-authenticating, configured as a filesystem disk in the `disks` array in `config/filesystems.php`.
-
-### Refresh token (recommended)
-
-Dropbox is phasing out long-lived access tokens in favour of short-lived ones. With a refresh token the plugin obtains
-a fresh access token automatically and renews it when Dropbox rejects the current one, so the disk keeps working
-without manual intervention.
+Add a disk to the `disks` array in `config/filesystems.php`:
 
 ```php
 'dropbox' => [
@@ -35,11 +79,25 @@ without manual intervention.
 ],
 ```
 
-Access tokens are cached using the application cache, so they are not re-fetched on every request.
+Set the values in your `.env` file. The plugin exchanges the refresh token for an access token, caches it in the
+application cache and renews it when Dropbox rejects it.
+
+### Backend settings
+
+Instead of `.env` values you can enter the credentials in *Settings > System > Dropbox Adapter*. The disk itself still
+has to be defined in `config/filesystems.php`, with the driver alone:
+
+```php
+'dropbox' => [
+    'driver' => 'dropbox',
+],
+```
+
+A disk falls back to the backend settings only when it defines no credentials of its own, so values in
+`config/filesystems.php` always win. Secrets are encrypted before they are stored. The **Test connection** button
+checks the credentials against the Dropbox API without writing any files.
 
 ### Access token (legacy)
-
-Generated in the App Console. These tokens are long-lived but Dropbox no longer issues them for new apps.
 
 ```php
 'dropbox' => [
@@ -48,17 +106,32 @@ Generated in the App Console. These tokens are long-lived but Dropbox no longer 
 ],
 ```
 
-Set the corresponding values in your `.env` file. If both are configured, the refresh token takes precedence. A disk
-configured with incomplete credentials throws an `InvalidArgumentException` naming the missing keys.
+A token generated in the App Console today is short-lived: it starts with `sl.` and stops working after about four
+hours, although the connection test passes right after you paste it. Only tokens issued long ago are long-lived. Use a
+refresh token for anything that has to keep working. If both are configured, the refresh token takes precedence.
 
-### Backend settings
+### Root folder
 
-Credentials can also be entered in *Settings > System > Dropbox Adapter*, which avoids editing configuration files.
-Values in `config/filesystems.php` always take precedence — a disk only falls back to the backend settings when it
-defines no credentials of its own, so existing installations are unaffected.
+The `root` option scopes the disk to a folder:
 
-The settings page has a **Test connection** button that verifies the credentials against the Dropbox API without
-writing any files. Secrets are encrypted before being stored.
+```php
+'root' => '/backups',
+```
+
+## Backup Manager
+
+Configure the `dropbox` disk as above, then select it in the Backup Manager settings, on the **Destination** tab, under
+**Disks**.
+
+## Temporary URLs
+
+The disk can create temporary download links for your own code:
+
+```php
+Storage::disk('dropbox')->temporaryUrl('backup.zip', now()->addHour());
+```
+
+Dropbox decides how long a link lives, about four hours, whatever expiration you pass.
 
 ## Media and uploads disks
 
@@ -77,26 +150,6 @@ Two further limitations apply if you are considering it anyway:
 Making these disks usable would require a route that streams files through the application, which is outside the scope
 of this plugin.
 
-### Temporary URLs
-
-The disk does support temporary links, which Dropbox issues with a validity of roughly four hours:
-
-```php
-Storage::disk('dropbox')->temporaryUrl('backup.zip', now()->addHour());
-```
-
-October uses these automatically for backend file downloads and thumbnails when available, falling back to its own
-routes otherwise.
-
-### Optional settings
-
-Any additional Flysystem option can be passed in the disk configuration, for example `root` to scope the disk to a
-subfolder:
-
-```php
-'root' => '/backups',
-```
-
 ## Like this plugin?
 
 If you like this plugin, give this plugin a Like or Make donation with [PayPal](https://www.paypal.me/mplodowski).
@@ -107,7 +160,7 @@ Please check my other [plugins](https://octobercms.com/author/Renatio).
 
 ## Support
 
-Please use [GitHub Issues Page](https://github.com/mplodowski/backupmanager-plugin-public/issues) to report any issues
-with plugin.
+Please use the [GitHub Issues Page](https://github.com/mplodowski/dropboxadapter-plugin/issues) to report any issues
+with the plugin.
 
 > Reviews should not be used for getting support or reporting bugs, if you need support please use the Plugin support link.
