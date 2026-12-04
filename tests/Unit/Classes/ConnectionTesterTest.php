@@ -37,7 +37,7 @@ function accountResponse(string $displayName = 'Jane Doe'): Response
         'account_id' => 'dbid:AAA',
         'name' => ['display_name' => $displayName],
         'email' => 'jane@example.com',
-    ]));
+    ], JSON_THROW_ON_ERROR));
 }
 
 describe('ConnectionTester', function () {
@@ -58,7 +58,7 @@ describe('ConnectionTester', function () {
     });
 
     it('falls back to the email when no display name is present', function () {
-        $response = new Response(200, [], json_encode(['email' => 'jane@example.com']));
+        $response = new Response(200, [], json_encode(['email' => 'jane@example.com'], JSON_THROW_ON_ERROR));
 
         $result = testerWithResponses([$response])->test(['authorization_token' => 'valid-token']);
 

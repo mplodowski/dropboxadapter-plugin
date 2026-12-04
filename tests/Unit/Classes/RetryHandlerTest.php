@@ -14,7 +14,7 @@ use Renatio\DropboxAdapter\Classes\RetryHandler;
  * can assert on the backoff without actually waiting.
  *
  * @param  array<int, Response|Throwable>  $responses
- * @return array{0: GuzzleClient, 1: ArrayObject}
+ * @return array{0: GuzzleClient, 1: ArrayObject<int, int>}
  */
 function retryingClient(array $responses): array
 {
@@ -70,7 +70,7 @@ describe('RetryHandler', function () {
         $response = $client->request('GET', 'https://api.dropboxapi.com/test', ['http_errors' => false]);
 
         expect($response->getStatusCode())->toBe(409)
-            ->and($delays)->toHaveCount(0);
+            ->and($delays)->toBeEmpty();
     });
 
     it('gives up after the retry limit', function () {
@@ -143,7 +143,7 @@ describe('RetryHandler', function () {
         ]);
 
         expect($response->getStatusCode())->toBe(503)
-            ->and($delays)->toHaveCount(0);
+            ->and($delays)->toBeEmpty();
     });
 
     it('does not resend a body it cannot rewind even when the connection never opened', function () {
@@ -154,7 +154,7 @@ describe('RetryHandler', function () {
         ]);
 
         expect(fn () => $client->send($request))->toThrow(ConnectException::class)
-            ->and($delays)->toHaveCount(0);
+            ->and($delays)->toBeEmpty();
     });
 
 });

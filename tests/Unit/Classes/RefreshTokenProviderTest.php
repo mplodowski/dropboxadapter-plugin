@@ -9,6 +9,7 @@ use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\Repository;
+use Mockery\MockInterface;
 use Renatio\DropboxAdapter\Classes\RefreshTokenProvider;
 
 function tokenResponse(string $token, int $expiresIn = 14400): Response
@@ -17,7 +18,7 @@ function tokenResponse(string $token, int $expiresIn = 14400): Response
         'access_token' => $token,
         'expires_in' => $expiresIn,
         'token_type' => 'bearer',
-    ]));
+    ], JSON_THROW_ON_ERROR));
 }
 
 /**
@@ -25,7 +26,7 @@ function tokenResponse(string $token, int $expiresIn = 14400): Response
  * so tests can assert on the exact HTTP traffic.
  *
  * @param  array<int, Response>  $responses
- * @return array{0: RefreshTokenProvider, 1: ArrayObject}
+ * @return array{0: RefreshTokenProvider, 1: ArrayObject<int, array<string, mixed>>}
  */
 function makeProvider(array $responses, ?Repository $cache = null): array
 {
@@ -41,6 +42,7 @@ function makeProvider(array $responses, ?Repository $cache = null): array
         $cache ?? new Repository(new ArrayStore),
     );
 
+    /** @var ArrayObject<int, array<string, mixed>> $history */
     return [$provider, $history];
 }
 
@@ -49,7 +51,7 @@ function unauthorizedException(string $tag = 'expired_access_token'): ClientExce
     return new ClientException(
         'Unauthorized',
         new Request('POST', 'https://api.dropboxapi.com/2/files/list_folder'),
-        new Response(401, [], json_encode(['error_summary' => "{$tag}/", 'error' => ['.tag' => $tag]])),
+        new Response(401, [], json_encode(['error_summary' => "{$tag}/", 'error' => ['.tag' => $tag]], JSON_THROW_ON_ERROR)),
     );
 }
 
@@ -95,7 +97,7 @@ describe('RefreshTokenProvider', function () {
         [$second, $secondHistory] = makeProvider([], $cache);
 
         expect($second->getToken())->toBe('shared-token')
-            ->and($secondHistory)->toHaveCount(0);
+            ->and($secondHistory)->toBeEmpty();
     });
 
     it('fetches a new token when Dropbox rejects the current one', function () {
@@ -104,11 +106,9 @@ describe('RefreshTokenProvider', function () {
             tokenResponse('renewed-token'),
         ]);
 
-        expect($provider->getToken())->toBe('stale-token');
-
-        expect($provider->refresh(unauthorizedException()))->toBeTrue();
-
-        expect($provider->getToken())->toBe('renewed-token')
+        expect($provider->getToken())->toBe('stale-token')
+            ->and($provider->refresh(unauthorizedException()))->toBeTrue()
+            ->and($provider->getToken())->toBe('renewed-token')
             ->and($history)->toHaveCount(2);
     });
 
@@ -128,6 +128,7 @@ describe('RefreshTokenProvider', function () {
     });
 
     it('expires the cached token before Dropbox does', function () {
+        /** @var Repository&MockInterface $cache */
         $cache = Mockery::mock(Repository::class);
         $cache->shouldReceive('get')->andReturnNull();
         $cache->shouldReceive('put')
@@ -141,7 +142,7 @@ describe('RefreshTokenProvider', function () {
     });
 
     it('fails when Dropbox returns no access token', function () {
-        [$provider] = makeProvider([new Response(200, [], json_encode(['token_type' => 'bearer']))]);
+        [$provider] = makeProvider([new Response(200, [], json_encode(['token_type' => 'bearer'], JSON_THROW_ON_ERROR))]);
 
         expect(fn () => $provider->getToken())->toThrow(RuntimeException::class);
     });
