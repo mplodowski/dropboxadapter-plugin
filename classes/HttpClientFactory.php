@@ -34,14 +34,21 @@ class HttpClientFactory
             'connect_timeout' => self::CONNECT_TIMEOUT,
         ];
 
-        if (extension_loaded('curl')) {
+        if ($this->hasCurl()) {
             $options['curl'] = [
                 CURLOPT_LOW_SPEED_LIMIT => self::STALL_SPEED,
                 CURLOPT_LOW_SPEED_TIME => self::STALL_TIMEOUT,
             ];
+        } else {
+            $options['read_timeout'] = self::STALL_TIMEOUT;
         }
 
         return new GuzzleClient($options);
+    }
+
+    protected function hasCurl(): bool
+    {
+        return extension_loaded('curl');
     }
 
     /**
