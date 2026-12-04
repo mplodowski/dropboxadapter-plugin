@@ -83,12 +83,15 @@ describe('Settings', function () {
     });
 
     it('returns decrypted secrets, not the stored ciphertext', function () {
+        (fn () => $this->hasDatabaseCache = true)->call(app('system.helper'));
+
         Settings::set([
             'auth_mode' => 'refresh_token',
             'app_key' => 'stored-key',
             'app_secret' => 'plain-secret',
             'refresh_token' => 'plain-refresh',
         ]);
+        Settings::clearInternalCache();
 
         $credentials = Settings::credentials();
 

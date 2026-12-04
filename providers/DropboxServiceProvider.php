@@ -23,7 +23,7 @@ class DropboxServiceProvider extends ServiceProvider
         Storage::extend('dropbox', function ($app, $config) use ($provider) {
             $config = $provider->withSettingsFallback($config);
 
-            $httpClient = (new HttpClientFactory)->forDisk();
+            $httpClient = app(HttpClientFactory::class)->forDisk();
 
             $client = new Client(
                 (new TokenProviderFactory)->make($config, $httpClient),
