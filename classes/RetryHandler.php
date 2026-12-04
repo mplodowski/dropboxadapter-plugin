@@ -57,15 +57,17 @@ class RetryHandler
             ?ResponseInterface $response = null,
             ?TransferException $exception = null,
         ): bool {
-            if ($retries >= self::MAX_RETRIES || ! $request->getBody()->isSeekable()) {
+            if ($retries >= self::MAX_RETRIES) {
                 return false;
             }
 
             if ($exception instanceof ConnectException) {
-                return true;
+                return self::neverSent($exception);
             }
 
-            return $response !== null && self::isRetryable($response->getStatusCode());
+            return $response !== null
+                && $request->getBody()->isSeekable()
+                && self::isRetryable($response->getStatusCode());
         };
     }
 
@@ -76,6 +78,16 @@ class RetryHandler
 
             return $retryAfter ?? (int) pow(2, max(0, $retries - 1)) * self::BACKOFF;
         };
+    }
+
+    /**
+     * Guzzle also reports a timeout during the transfer as a ConnectException. Resending
+     * such a request could repeat a delete or move Dropbox already carried out, and cURL
+     * cannot rewind a non-seekable body it has started reading.
+     */
+    protected static function neverSent(ConnectException $exception): bool
+    {
+        return (float) ($exception->getHandlerContext()['pretransfer_time'] ?? 0) === 0.0;
     }
 
     protected static function isRetryable(int $status): bool

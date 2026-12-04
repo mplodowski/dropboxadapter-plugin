@@ -25,14 +25,19 @@ class HttpClientFactory
 
     public static function forDisk(?callable $handler = null): GuzzleClient
     {
-        return new GuzzleClient([
+        $options = [
             'handler' => RetryHandler::stack($handler),
             'connect_timeout' => self::CONNECT_TIMEOUT,
-            'curl' => [
+        ];
+
+        if (extension_loaded('curl')) {
+            $options['curl'] = [
                 CURLOPT_LOW_SPEED_LIMIT => self::STALL_SPEED,
                 CURLOPT_LOW_SPEED_TIME => self::STALL_TIMEOUT,
-            ],
-        ]);
+            ];
+        }
+
+        return new GuzzleClient($options);
     }
 
     /**

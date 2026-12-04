@@ -145,4 +145,25 @@ describe('RetryHandler', function () {
         expect($response->getStatusCode())->toBe(503)
             ->and($delays)->toHaveCount(0);
     });
+
+    it('does not resend a request that timed out after it was sent', function () {
+        $request = new Request('POST', 'https://api.dropboxapi.com/2/files/delete_v2');
+        [$client, $delays] = retryingClient([
+            new ConnectException('cURL error 28: Operation too slow', $request, null, ['errno' => 28, 'pretransfer_time' => 0.3]),
+            new Response(200),
+        ]);
+
+        expect(fn () => $client->send($request))->toThrow(ConnectException::class)
+            ->and($delays)->toHaveCount(0);
+    });
+
+    it('retries a body it cannot rewind when the connection never opened', function () {
+        $request = new Request('POST', 'https://content.dropboxapi.com/2/files/upload', [], new NoSeekStream(Utils::streamFor('HELLO WORLD')));
+        [$client] = retryingClient([
+            new ConnectException('cURL error 6: Could not resolve host', $request, null, ['errno' => 6, 'pretransfer_time' => 0.0]),
+            new Response(200),
+        ]);
+
+        expect($client->send($request)->getStatusCode())->toBe(200);
+    });
 });
