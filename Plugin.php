@@ -20,7 +20,7 @@ class Plugin extends PluginBase
             'description' => 'renatio.dropboxadapter::lang.plugin.description',
             'author' => 'Renatio',
             'icon' => 'octo-icon-dropbox',
-            'homepage' => 'http://octobercms.com/plugin/renatio-dropboxadapter',
+            'homepage' => 'https://octobercms.com/plugin/renatio-dropboxadapter',
         ];
     }
 
