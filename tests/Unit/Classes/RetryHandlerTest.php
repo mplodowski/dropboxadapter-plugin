@@ -157,14 +157,25 @@ describe('RetryHandler', function () {
             ->and($delays)->toHaveCount(0);
     });
 
-    it('retries a body it cannot rewind when the connection never opened', function () {
+    it('does not resend a body it cannot rewind even when the connection never opened', function () {
         $request = new Request('POST', 'https://content.dropboxapi.com/2/files/upload', [], new NoSeekStream(Utils::streamFor('HELLO WORLD')));
-        [$client] = retryingClient([
+        [$client, $delays] = retryingClient([
             new ConnectException('cURL error 6: Could not resolve host', $request, null, ['errno' => 6, 'pretransfer_time' => 0.0]),
             new Response(200),
         ]);
 
-        expect($client->send($request)->getStatusCode())->toBe(200);
+        expect(fn () => $client->send($request))->toThrow(ConnectException::class)
+            ->and($delays)->toHaveCount(0);
+    });
+
+    it('does not resend a delete after a server error, but does after throttling', function () {
+        [$failing, $failingDelays] = retryingClient([new Response(503), new Response(200)]);
+        [$throttled] = retryingClient([throttled(), new Response(200)]);
+        $delete = new Request('POST', 'https://api.dropboxapi.com/2/files/delete_v2');
+
+        expect($failing->send($delete, ['http_errors' => false])->getStatusCode())->toBe(503)
+            ->and($failingDelays)->toHaveCount(0)
+            ->and($throttled->send($delete)->getStatusCode())->toBe(200);
     });
 
     it('retries a read whose connection dropped after the request went out', function () {

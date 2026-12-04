@@ -65,17 +65,18 @@ class RetryHandler
             ?ResponseInterface $response = null,
             ?TransferException $exception = null,
         ): bool {
-            if ($retries >= self::MAX_RETRIES) {
+            // Guzzle reads a small body into memory before connecting, so even an unsent one is consumed.
+            if ($retries >= self::MAX_RETRIES || ! $request->getBody()->isSeekable()) {
                 return false;
             }
 
             if ($exception instanceof ConnectException) {
-                return self::neverSent($exception) || self::isSafeToResend($request);
+                return self::neverSent($exception) || self::isRepeatable($request);
             }
 
-            return $response !== null
-                && $request->getBody()->isSeekable()
-                && self::isRetryable($response->getStatusCode());
+            $status = $response?->getStatusCode();
+
+            return $status === 429 || ($status >= 500 && self::isRepeatable($request));
         };
     }
 
@@ -100,16 +101,12 @@ class RetryHandler
     }
 
     /**
-     * A request that may have reached Dropbox is resent only if repeating it cannot
-     * change the outcome: cURL cannot rewind a non-seekable body it has started reading,
-     * and a repeated delete or move fails although the first one succeeded.
+     * A request Dropbox may already have carried out is resent only if repeating it cannot
+     * change the outcome: a repeated delete or move fails although the first one succeeded.
+     * A 429 is always safe, because Dropbox rejected the request without acting on it.
      */
-    protected static function isSafeToResend(RequestInterface $request): bool
+    protected static function isRepeatable(RequestInterface $request): bool
     {
-        if (! $request->getBody()->isSeekable()) {
-            return false;
-        }
-
         $path = $request->getUri()->getPath();
 
         foreach (self::NON_REPEATABLE_ENDPOINTS as $endpoint) {
@@ -119,11 +116,6 @@ class RetryHandler
         }
 
         return true;
-    }
-
-    protected static function isRetryable(int $status): bool
-    {
-        return $status === 429 || $status >= 500;
     }
 
     /**
