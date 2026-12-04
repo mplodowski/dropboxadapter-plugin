@@ -1,0 +1,72 @@
+<?php
+
+namespace Renatio\DropboxAdapter\Classes;
+
+use Backend\Widgets\Form;
+use Renatio\DropboxAdapter\Models\Settings;
+
+class SettingsPage
+{
+    public function __construct(protected Form $form, protected Settings $settings)
+    {
+    }
+
+    public function extend(): void
+    {
+        $controller = $this->form->getController();
+
+        $controller->addJs('/plugins/renatio/dropboxadapter/assets/js/connection-test.js?v=1');
+
+        $controller->addDynamicMethod('onTestDropboxConnection', fn () => $this->onTestDropboxConnection());
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function onTestDropboxConnection(): array
+    {
+        $data = $this->form->getSaveData();
+
+        $authMode = $data['auth_mode'] ?? null;
+        $credentials = Settings::credentialsFrom($data);
+
+        $failure = $this->settings->decryptionFailure($credentials, $authMode)
+            ?? $this->missingFieldsMessage(Settings::missingCredentials($credentials, $authMode));
+
+        $result = $failure === null
+            ? app(ConnectionTester::class)->test($credentials)
+            : ['success' => false, 'message' => $failure];
+
+        return ['#dropboxConnectionResult' => $this->resultHtml($result)];
+    }
+
+    /**
+     * @param  list<string>  $missing
+     */
+    protected function missingFieldsMessage(array $missing): ?string
+    {
+        if ($missing === []) {
+            return null;
+        }
+
+        $labels = array_map(fn (string $key) => trans("renatio.dropboxadapter::lang.field.{$key}"), $missing);
+
+        return trans('renatio.dropboxadapter::lang.settings.missing_fields', ['fields' => implode(', ', $labels)]);
+    }
+
+    /**
+     * @param  array{success: bool, message: string}  $result
+     */
+    protected function resultHtml(array $result): string
+    {
+        $template = '<p class="%s mb-0"><i class="%s" aria-hidden="true"></i> %s</p>';
+
+        if ($result['success']) {
+            return sprintf($template, 'text-success', 'icon-check-circle', e($result['message']));
+        }
+
+        $message = trans('renatio.dropboxadapter::lang.settings.result_error', ['message' => $result['message']]);
+
+        return sprintf($template, 'text-danger', 'icon-exclamation-circle', e($message));
+    }
+}

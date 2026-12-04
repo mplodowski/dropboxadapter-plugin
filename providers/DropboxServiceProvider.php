@@ -2,53 +2,49 @@
 
 namespace Renatio\DropboxAdapter\Providers;
 
+use Closure;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\QueryException;
 use Illuminate\Filesystem\FilesystemAdapter;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Filesystem\FilesystemManager;
 use Illuminate\Support\ServiceProvider;
 use League\Flysystem\Filesystem;
-use Renatio\DropboxAdapter\Classes\HttpClientFactory;
+use Renatio\DropboxAdapter\Classes\DropboxClientFactory;
 use Renatio\DropboxAdapter\Classes\TemporaryUrlAdapter;
-use Renatio\DropboxAdapter\Classes\TokenProviderFactory;
 use Renatio\DropboxAdapter\Models\Settings;
-use Spatie\Dropbox\Client;
 
 class DropboxServiceProvider extends ServiceProvider
 {
-    public function boot(): void
+    public function register(): void
     {
-        /** Laravel 13 rebinds the callback to the FilesystemManager, so $this is not the provider here. */
-        $provider = $this;
-
-        Storage::extend('dropbox', function ($app, $config) use ($provider) {
-            $config = $provider->withSettingsFallback($config);
-
-            $httpClient = app(HttpClientFactory::class)->forDisk();
-
-            $client = new Client(
-                (new TokenProviderFactory)->make($config, $httpClient),
-                $httpClient,
-            );
-
-            $adapter = new TemporaryUrlAdapter($client, rtrim($config['root'] ?? '', '/'));
-
-            return new FilesystemAdapter(
-                new Filesystem($adapter, $config),
-                $adapter,
-                $config,
-            );
+        $this->callAfterResolving('filesystem', function (FilesystemManager $manager) {
+            $manager->extend('dropbox', Closure::fromCallable([$this, 'createDisk']));
         });
     }
 
     /**
-     * Fills credentials the disk configuration omits with those saved in the backend.
+     * @param  array<string, mixed>  $config
+     */
+    protected function createDisk(Application $app, array $config): FilesystemAdapter
+    {
+        $config = $this->withSettingsFallback($config);
+
+        $adapter = new TemporaryUrlAdapter(
+            app(DropboxClientFactory::class)->forDisk($config),
+            rtrim($config['root'] ?? '', '/'),
+        );
+
+        return new FilesystemAdapter(new Filesystem($adapter, $config), $adapter, $config);
+    }
+
+    /**
      * Values in config/filesystems.php always win, so existing installations keep
      * behaving exactly as before.
      *
      * @param  array<string, mixed>  $config
      * @return array<string, mixed>
      */
-    public function withSettingsFallback(array $config): array
+    protected function withSettingsFallback(array $config): array
     {
         if ($this->hasCredentials($config)) {
             return $config;

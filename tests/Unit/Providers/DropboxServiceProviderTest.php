@@ -1,11 +1,29 @@
 <?php
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Renatio\DropboxAdapter\Classes\HttpClientFactory;
 use Renatio\DropboxAdapter\Classes\TemporaryUrlAdapter;
 use Renatio\DropboxAdapter\Models\Settings;
 use Spatie\Dropbox\RefreshableTokenProvider;
+
+/**
+ * @return ArrayObject<int, Throwable>
+ */
+function reportedExceptions(): ArrayObject
+{
+    /** @var ArrayObject<int, Throwable> $reported */
+    $reported = new ArrayObject;
+
+    Event::listen('exception.beforeReport', function (Throwable $exception) use ($reported) {
+        $reported[] = $exception;
+
+        return false;
+    });
+
+    return $reported;
+}
 
 describe('DropboxServiceProvider', function () {
     describe('Driver Registration', function () {
@@ -59,6 +77,12 @@ describe('DropboxServiceProvider', function () {
 
             expect(fn () => Storage::disk('invalid_dropbox'))
                 ->toThrow(InvalidArgumentException::class);
+        });
+
+        it('sends a token from the disk configuration without surrounding whitespace', function () {
+            $this->configureDropboxDisk('padded_token', ['authorization_token' => " padded-token\n"]);
+
+            expect(dropboxTokenProvider(Storage::disk('padded_token'))->getToken())->toBe('padded-token');
         });
 
         it('rejects an empty authorization token', function () {
@@ -139,16 +163,33 @@ describe('DropboxServiceProvider', function () {
             expect(Storage::disk('temp_url_disk')->providesTemporaryUrls())->toBeTrue();
         });
 
-        it('returns null instead of failing when Dropbox refuses the link', function () {
+        it('returns null without reporting when Dropbox refuses the link', function () {
             $this->configureDropboxDisk('temp_error_disk');
             $disk = Storage::disk('temp_error_disk');
 
             mockDropboxHttp($disk, [new GuzzleHttp\Psr7\Response(409, [], '{"error_summary":"path/not_found/"}')]);
+            $reported = reportedExceptions();
 
             /** @var TemporaryUrlAdapter $adapter */
             $adapter = $disk->getAdapter();
 
-            expect($adapter->getTemporaryUrl('missing.zip'))->toBeNull();
+            expect($adapter->getTemporaryUrl('missing.zip'))->toBeNull()
+                ->and($reported)->toBeEmpty();
+        });
+
+        it('reports other failures to get a link, so a file list still renders', function () {
+            $this->configureDropboxDisk('temp_outage_disk');
+            $disk = Storage::disk('temp_outage_disk');
+
+            mockDropboxHttp($disk, [new GuzzleHttp\Psr7\Response(401, [], '{"error_summary":"invalid_access_token/"}')]);
+            $reported = reportedExceptions();
+
+            /** @var TemporaryUrlAdapter $adapter */
+            $adapter = $disk->getAdapter();
+
+            expect($adapter->getTemporaryUrl('backup.zip'))->toBeNull()
+                ->and($reported)->toHaveCount(1)
+                ->and($reported[0])->toBeInstanceOf(GuzzleHttp\Exception\ClientException::class);
         });
 
         it('asks Dropbox for a temporary link', function () {

@@ -11,10 +11,7 @@ use Spatie\Dropbox\Exceptions\BadRequest;
 use Throwable;
 
 /**
- * Verifies that the configured credentials can actually reach Dropbox.
- *
- * Credentials are checked against the account endpoint rather than a disk write, so a
- * successful test says the account is reachable without leaving files behind.
+ * Checks the account endpoint rather than writing to the disk, so a test leaves no files behind.
  */
 class ConnectionTester
 {
@@ -53,12 +50,7 @@ class ConnectionTester
      */
     protected function client(array $config): Client
     {
-        $httpClient = app(HttpClientFactory::class)->forConnectionTest();
-
-        return new Client(
-            (new TokenProviderFactory)->make($config, $httpClient),
-            $httpClient,
-        );
+        return app(DropboxClientFactory::class)->forConnectionTest($config);
     }
 
     /**

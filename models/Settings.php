@@ -32,6 +32,10 @@ class Settings extends Model
     }
     use Validation;
 
+    public const MODE_REFRESH_TOKEN = 'refresh_token';
+
+    public const MODE_ACCESS_TOKEN = 'authorization_token';
+
     protected const CREDENTIAL_KEYS = ['app_key', 'app_secret', 'refresh_token', 'authorization_token'];
 
     /** @var array<int, class-string> */
@@ -68,7 +72,7 @@ class Settings extends Model
 
         $missing = array_filter($keys, fn (string $key) => ! $this->isFilled($key));
 
-        if ($missing !== [] && $this->currentAuthMode() === 'authorization_token') {
+        if ($missing !== [] && $this->currentAuthMode() === self::MODE_ACCESS_TOKEN) {
             throw new ValidationException([
                 'authorization_token' => trans('renatio.dropboxadapter::lang.settings.token_required'),
             ]);
@@ -170,12 +174,10 @@ class Settings extends Model
 
     public function initSettingsData(): void
     {
-        $this->auth_mode = 'refresh_token';
+        $this->auth_mode = self::MODE_REFRESH_TOKEN;
     }
 
     /**
-     * Credentials configured here, in the shape the filesystem disk expects.
-     *
      * @return array<string, string>
      */
     public static function credentials(): array
@@ -276,7 +278,7 @@ class Settings extends Model
      */
     protected static function credentialKeys(mixed $authMode): array
     {
-        return $authMode === 'authorization_token'
+        return $authMode === self::MODE_ACCESS_TOKEN
             ? ['authorization_token']
             : ['app_key', 'app_secret', 'refresh_token'];
     }
@@ -308,8 +310,8 @@ class Settings extends Model
     public function getAuthModeOptions(): array
     {
         return [
-            'refresh_token' => 'renatio.dropboxadapter::lang.settings.auth_mode_refresh',
-            'authorization_token' => 'renatio.dropboxadapter::lang.settings.auth_mode_token',
+            self::MODE_REFRESH_TOKEN => 'renatio.dropboxadapter::lang.settings.auth_mode_refresh',
+            self::MODE_ACCESS_TOKEN => 'renatio.dropboxadapter::lang.settings.auth_mode_token',
         ];
     }
 }

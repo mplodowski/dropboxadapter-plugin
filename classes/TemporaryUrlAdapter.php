@@ -3,6 +3,7 @@
 namespace Renatio\DropboxAdapter\Classes;
 
 use DateTimeInterface;
+use Spatie\Dropbox\Exceptions\BadRequest;
 use Spatie\FlysystemDropbox\DropboxAdapter;
 use Throwable;
 
@@ -16,13 +17,19 @@ use Throwable;
 class TemporaryUrlAdapter extends DropboxAdapter
 {
     /**
+     * Backend file lists call this for every file, so a failure must not break the page.
+     *
      * @param  array<string, mixed>  $options
      */
     public function getTemporaryUrl(string $path, DateTimeInterface|int|null $expiration = null, array $options = []): ?string
     {
         try {
             return $this->getUrl($path);
-        } catch (Throwable) {
+        } catch (BadRequest) {
+            return null;
+        } catch (Throwable $e) {
+            report($e);
+
             return null;
         }
     }
