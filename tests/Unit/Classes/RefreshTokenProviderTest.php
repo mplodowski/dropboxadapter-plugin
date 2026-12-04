@@ -44,12 +44,12 @@ function makeProvider(array $responses, ?Repository $cache = null): array
     return [$provider, $history];
 }
 
-function unauthorizedException(): ClientException
+function unauthorizedException(string $tag = 'expired_access_token'): ClientException
 {
     return new ClientException(
         'Unauthorized',
         new Request('POST', 'https://api.dropboxapi.com/2/files/list_folder'),
-        new Response(401, [], '{"error_summary":"expired_access_token/"}'),
+        new Response(401, [], json_encode(['error_summary' => "{$tag}/", 'error' => ['.tag' => $tag]])),
     );
 }
 
@@ -144,5 +144,25 @@ describe('RefreshTokenProvider', function () {
         [$provider] = makeProvider([new Response(200, [], json_encode(['token_type' => 'bearer']))]);
 
         expect(fn () => $provider->getToken())->toThrow(RuntimeException::class);
+    });
+
+    it('explains a rejected refresh token instead of failing on the API error parser', function () {
+        [$provider] = makeProvider([
+            new Response(400, [], '{"error":"invalid_grant","error_description":"refresh token is invalid or revoked"}'),
+        ]);
+
+        expect(fn () => $provider->getToken())->toThrow(
+            RuntimeException::class,
+            'Dropbox rejected the refresh token (invalid_grant: refresh token is invalid or revoked).',
+        );
+    });
+
+    it('does not fetch a new token when the app lacks a permission', function () {
+        [$provider, $history] = makeProvider([tokenResponse('valid-token')]);
+        $provider->getToken();
+
+        expect($provider->refresh(unauthorizedException('missing_scope')))->toBeFalse()
+            ->and($provider->getToken())->toBe('valid-token')
+            ->and($history)->toHaveCount(1);
     });
 });

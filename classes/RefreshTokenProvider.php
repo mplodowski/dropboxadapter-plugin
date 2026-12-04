@@ -49,9 +49,22 @@ class RefreshTokenProvider implements RefreshableTokenProvider
         return $this->fetchToken();
     }
 
+    /**
+     * Only a stale token is worth renewing: other 401s, such as a missing app permission,
+     * would fail again with the new token.
+     */
     public function refresh(ClientException $exception): bool
     {
-        if ($exception->getResponse()?->getStatusCode() !== 401) {
+        $response = $exception->getResponse();
+
+        if ($response->getStatusCode() !== 401) {
+            return false;
+        }
+
+        $body = json_decode((string) $response->getBody(), true);
+        $tag = $body['error']['.tag'] ?? strtok((string) ($body['error_summary'] ?? ''), '/');
+
+        if (! in_array($tag, ['expired_access_token', 'invalid_access_token'], true)) {
             return false;
         }
 
@@ -64,13 +77,17 @@ class RefreshTokenProvider implements RefreshableTokenProvider
 
     protected function fetchToken(): string
     {
-        $response = $this->httpClient->request('POST', self::TOKEN_ENDPOINT, [
-            'auth' => [$this->appKey, $this->appSecret],
-            'form_params' => [
-                'grant_type' => 'refresh_token',
-                'refresh_token' => $this->refreshToken,
-            ],
-        ]);
+        try {
+            $response = $this->httpClient->request('POST', self::TOKEN_ENDPOINT, [
+                'auth' => [$this->appKey, $this->appSecret],
+                'form_params' => [
+                    'grant_type' => 'refresh_token',
+                    'refresh_token' => $this->refreshToken,
+                ],
+            ]);
+        } catch (ClientException $exception) {
+            throw $this->tokenEndpointFailure($exception);
+        }
 
         $payload = json_decode((string) $response->getBody(), true);
 
@@ -83,6 +100,26 @@ class RefreshTokenProvider implements RefreshableTokenProvider
         $this->cache()->put($this->cacheKey(), $token, $this->tokenLifetime($payload));
 
         return $token;
+    }
+
+    /**
+     * The Dropbox client would hand this exception to its API error parser, which expects
+     * an error_summary that OAuth error responses do not have.
+     */
+    protected function tokenEndpointFailure(ClientException $exception): RuntimeException
+    {
+        $response = $exception->getResponse();
+        $body = json_decode((string) $response->getBody(), true);
+
+        $reason = implode(': ', array_filter([
+            is_string($body['error'] ?? null) ? $body['error'] : null,
+            is_string($body['error_description'] ?? null) ? $body['error_description'] : null,
+        ])) ?: 'HTTP ' . $response->getStatusCode();
+
+        return new RuntimeException(
+            trans('renatio.dropboxadapter::lang.exception.refresh_token_rejected', ['reason' => $reason]),
+            previous: $exception,
+        );
     }
 
     /**
