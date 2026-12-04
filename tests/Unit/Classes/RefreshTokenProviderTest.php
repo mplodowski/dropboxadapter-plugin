@@ -167,7 +167,7 @@ describe('RefreshTokenProvider', function () {
     });
 
     it('reports a throttled token endpoint as an HTTP error, not as a rejected refresh token', function () {
-        [$provider] = makeProvider(array_fill(0, 4, new Response(429, [], '{"error_summary":"too_many_requests/"}')));
+        [$provider] = makeProvider([new Response(429, [], '{"error":"too_many_requests","error_description":"Too many requests"}')]);
 
         expect(fn () => $provider->getToken())->toThrow(ClientException::class);
     });

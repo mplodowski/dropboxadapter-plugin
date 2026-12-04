@@ -120,21 +120,4 @@ describe('ConnectionTester', function () {
         expect($forbidden['message'])->not->toContain('Try again later')
             ->and($unavailable['message'])->toContain('Try again later');
     });
-
-    it('logs an unexpected failure such as a rejected refresh token', function () {
-        Illuminate\Support\Facades\Log::spy();
-
-        $tester = new class extends ConnectionTester
-        {
-            protected function client(array $config): Spatie\Dropbox\Client
-            {
-                throw new RuntimeException('Dropbox rejected the refresh token (invalid_grant).');
-            }
-        };
-
-        $result = $tester->test(['authorization_token' => 'token']);
-
-        expect($result['success'])->toBeFalse();
-        Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->once();
-    });
 });

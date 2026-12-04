@@ -109,7 +109,13 @@ class RefreshTokenProvider implements RefreshableTokenProvider
      */
     protected function tokenEndpointFailure(ClientException $exception): ?RuntimeException
     {
-        $body = json_decode((string) $exception->getResponse()->getBody(), true);
+        $response = $exception->getResponse();
+
+        if (! in_array($response->getStatusCode(), [400, 401], true)) {
+            return null;
+        }
+
+        $body = json_decode((string) $response->getBody(), true);
         $error = $body['error'] ?? null;
 
         if (! is_string($error) || $error === '') {
