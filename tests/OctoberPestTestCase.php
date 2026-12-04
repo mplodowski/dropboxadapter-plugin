@@ -119,6 +119,7 @@ abstract class OctoberPestTestCase extends TestCase
                 }
             } catch (Throwable) {
                 self::$databaseMigrated = false;
+                self::$inMemoryConnection = null;
             }
         });
     }
@@ -128,9 +129,11 @@ abstract class OctoberPestTestCase extends TestCase
         $dispatcher = $connection->getEventDispatcher();
         $connection->unsetEventDispatcher();
 
-        $callback();
-
-        $connection->setEventDispatcher($dispatcher);
+        try {
+            $callback();
+        } finally {
+            $connection->setEventDispatcher($dispatcher);
+        }
     }
 
     protected function flushModelEventListeners(): void

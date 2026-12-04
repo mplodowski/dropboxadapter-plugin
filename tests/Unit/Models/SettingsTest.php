@@ -104,7 +104,8 @@ describe('Settings', function () {
         expect($credentials['app_secret'])->toBe('plain-secret')
             ->and($credentials['refresh_token'])->toBe('plain-refresh')
             ->and($stored)->not->toContain('plain-secret')
-            ->and($stored)->not->toContain('plain-refresh');
+            ->and($stored)->not->toContain('plain-refresh')
+            ->and($stored)->toContain('stored-key');
     });
 
     it('returns nothing when unconfigured', function () {
