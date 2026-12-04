@@ -6,10 +6,6 @@ use GuzzleHttp\ClientInterface;
 use InvalidArgumentException;
 use Spatie\Dropbox\TokenProvider;
 
-/**
- * Turns disk configuration into Dropbox credentials, preferring OAuth2 refresh tokens
- * over the legacy long-lived access token that Dropbox is phasing out.
- */
 class TokenProviderFactory
 {
     /**
@@ -72,6 +68,12 @@ class TokenProviderFactory
     {
         $value = $config[$key] ?? null;
 
-        return is_string($value) && trim($value) !== '' ? $value : null;
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $value = trim($value);
+
+        return $value === '' ? null : $value;
     }
 }

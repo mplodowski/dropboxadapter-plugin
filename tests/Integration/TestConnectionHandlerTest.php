@@ -10,8 +10,7 @@ beforeEach(function () {
 
     $this->tester = new class extends ConnectionTester
     {
-        /** @var ?array<string, mixed> */
-        public ?array $tested = null;
+        public mixed $tested = null;
 
         public function test(array $config): array
         {

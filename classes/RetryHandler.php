@@ -10,13 +10,6 @@ use GuzzleHttp\RetryMiddleware;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 
-/**
- * Builds a Guzzle handler stack that retries throttled and transient Dropbox failures.
- *
- * Dropbox answers rate limited requests with 429 and a Retry-After header stating how
- * long to wait. Honouring that header avoids hammering the API during a backup, while
- * connection errors and 5xx responses fall back to exponential backoff.
- */
 class RetryHandler
 {
     protected const MAX_RETRIES = 3;
@@ -85,7 +78,7 @@ class RetryHandler
     }
 
     /**
-     * Reads Retry-After, which Dropbox sends as seconds but HTTP also allows as a date.
+     * Dropbox sends seconds, but HTTP also allows a date.
      */
     protected static function retryAfterMilliseconds(?ResponseInterface $response): ?int
     {

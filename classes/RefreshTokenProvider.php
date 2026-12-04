@@ -9,13 +9,6 @@ use Illuminate\Support\Facades\Cache;
 use RuntimeException;
 use Spatie\Dropbox\RefreshableTokenProvider;
 
-/**
- * Exchanges a long-lived refresh token for short-lived Dropbox access tokens.
- *
- * Dropbox is phasing out long-lived access tokens, so apps must obtain an access
- * token from a refresh token and renew it once Dropbox rejects it. Tokens are cached
- * so a token is not re-fetched on every request across the application.
- */
 class RefreshTokenProvider implements RefreshableTokenProvider
 {
     protected const TOKEN_ENDPOINT = 'https://api.dropbox.com/oauth2/token';
