@@ -8,6 +8,7 @@ use October\Rain\Database\Model;
 use October\Rain\Database\Traits\Encryptable;
 use October\Rain\Database\Traits\Validation;
 use October\Rain\Exception\ValidationException;
+use October\Rain\Support\Facades\Flash;
 use RuntimeException;
 use System\Behaviors\SettingsModel;
 
@@ -170,6 +171,18 @@ class Settings extends Model
         return array_key_exists('auth_mode', $this->attributes)
             ? $this->attributes['auth_mode']
             : $this->getSettingsValue('auth_mode');
+    }
+
+    public function afterSave(): void
+    {
+        if ($this->currentAuthMode() === self::MODE_ACCESS_TOKEN && static::isShortLivedToken($this->readCredential('authorization_token'))) {
+            Flash::warning(trans('renatio.dropboxadapter::lang.settings.short_lived_token'));
+        }
+    }
+
+    public static function isShortLivedToken(mixed $token): bool
+    {
+        return is_string($token) && str_starts_with(trim($token), 'sl.');
     }
 
     public function initSettingsData(): void

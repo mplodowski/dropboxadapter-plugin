@@ -55,18 +55,25 @@ class SettingsPage
     }
 
     /**
-     * @param  array{success: bool, message: string}  $result
+     * @param  array{success: bool, message: string, warnings?: list<string>}  $result
      */
     protected function resultHtml(array $result): string
     {
         $template = '<p class="%s mb-0"><i class="%s" aria-hidden="true"></i> %s</p>';
 
         if ($result['success']) {
-            return sprintf($template, 'text-success', 'icon-check-circle', e($result['message']));
+            $html = sprintf($template, 'text-success', 'icon-check-circle', e($result['message']));
+        } else {
+            $message = trans('renatio.dropboxadapter::lang.settings.result_error', ['message' => $result['message']]);
+            $html = sprintf($template, 'text-danger', 'icon-exclamation-circle', e($message));
         }
 
-        $message = trans('renatio.dropboxadapter::lang.settings.result_error', ['message' => $result['message']]);
+        foreach ($result['warnings'] ?? [] as $warning) {
+            $message = trans('renatio.dropboxadapter::lang.settings.result_warning', ['message' => $warning]);
 
-        return sprintf($template, 'text-danger', 'icon-exclamation-circle', e($message));
+            $html .= sprintf($template, 'text-warning', 'icon-exclamation-triangle', e($message));
+        }
+
+        return $html;
     }
 }
