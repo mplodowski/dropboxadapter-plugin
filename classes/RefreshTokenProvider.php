@@ -34,7 +34,7 @@ class RefreshTokenProvider implements RefreshableTokenProvider
         ?ClientInterface $httpClient = null,
         protected ?CacheRepository $cache = null,
     ) {
-        $this->httpClient = $httpClient ?? (new HttpClientFactory)->forDisk();
+        $this->httpClient = $httpClient ?? app(HttpClientFactory::class)->forDisk();
     }
 
     public function getToken(): string

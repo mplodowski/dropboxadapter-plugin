@@ -53,7 +53,7 @@ class ConnectionTester
      */
     protected function client(array $config): Client
     {
-        $httpClient = (new HttpClientFactory)->forConnectionTest();
+        $httpClient = app(HttpClientFactory::class)->forConnectionTest();
 
         return new Client(
             (new TokenProviderFactory)->make($config, $httpClient),

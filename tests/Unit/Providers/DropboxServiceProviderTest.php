@@ -276,7 +276,7 @@ describe('DropboxServiceProvider', function () {
 
             try {
                 expect(fn () => Storage::disk('before_migrations'))
-                    ->toThrow(InvalidArgumentException::class);
+                    ->toThrow(InvalidArgumentException::class, trans('renatio.dropboxadapter::lang.exception.missing_credentials'));
             } finally {
                 DB::setDefaultConnection($defaultConnection);
                 Settings::clearInternalCache();
