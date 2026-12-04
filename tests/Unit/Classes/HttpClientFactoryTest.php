@@ -24,9 +24,8 @@ describe('HttpClientFactory', function () {
         $started = microtime(true);
 
         expect(fn () => $client->request('POST', 'https://api.dropboxapi.com/2/users/get_current_account'))
-            ->toThrow(ClientException::class);
-
-        expect(microtime(true) - $started)->toBeLessThan(1)
+            ->toThrow(ClientException::class)
+            ->and(microtime(true) - $started)->toBeLessThan(1)
             ->and($mock->count())->toBe(1)
             ->and($client->getConfig('timeout'))->toBeGreaterThan(0);
     });

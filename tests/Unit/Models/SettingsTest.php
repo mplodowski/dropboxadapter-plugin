@@ -5,6 +5,9 @@ use Illuminate\Support\Facades\DB;
 use October\Rain\Exception\ValidationException;
 use Renatio\DropboxAdapter\Models\Settings;
 
+/**
+ * @param  array<string, mixed>  $input
+ */
 function saveSettingsFormWith(array $input): Settings
 {
     request()->setMethod('POST');
@@ -22,6 +25,9 @@ function saveSettingsFormWith(array $input): Settings
     return $settings;
 }
 
+/**
+ * @param  array<string, mixed>  $values
+ */
 function seedSettingsUnderAnotherKey(array $values): Illuminate\Contracts\Encryption\Encrypter
 {
     (fn () => $this->hasDatabaseCache = true)->call(app('system.helper'));
@@ -42,11 +48,17 @@ function restoreEncrypter(Illuminate\Contracts\Encryption\Encrypter $encrypter):
     Settings::clearInternalCache();
 }
 
+/**
+ * @return array<string, mixed>
+ */
 function storedSettings(): array
 {
     return json_decode(DB::table('system_settings')->where('item', 'renatio_dropboxadapter_settings')->value('value'), true);
 }
 
+/**
+ * @return list<string>
+ */
 function validationErrorFields(Settings $settings): array
 {
     try {
@@ -109,7 +121,7 @@ describe('Settings', function () {
     });
 
     it('returns nothing when unconfigured', function () {
-        expect(Settings::credentials())->toBe([]);
+        expect(Settings::credentials())->toBeEmpty();
     });
 
     it('allows saving nothing at all, since disks may configure themselves', function () {
@@ -175,9 +187,8 @@ describe('Settings', function () {
             'refresh_token' => 'stored-refresh',
         ]);
 
-        expect(fn () => Settings::credentials())->toThrow(RuntimeException::class);
-
-        expect(Settings::set('app_key', 'other-key'))->toBeTrue();
+        expect(fn () => Settings::credentials())->toThrow(RuntimeException::class)
+            ->and(Settings::set('app_key', 'other-key'))->toBeTrue();
     });
 
     it('lets Reset to Default clear credentials it cannot decrypt', function () {
@@ -191,7 +202,7 @@ describe('Settings', function () {
         Settings::instance()->resetDefault();
         Settings::clearInternalCache();
 
-        expect(Settings::credentials())->toBe([]);
+        expect(Settings::credentials())->toBeEmpty();
     });
 
     it('drops the undecryptable secrets of the mode the admin switched away from', function () {

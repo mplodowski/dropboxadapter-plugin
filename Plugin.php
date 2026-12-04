@@ -13,6 +13,9 @@ use System\Classes\SettingsManager;
 
 class Plugin extends PluginBase
 {
+    /**
+     * @return array<string, string>
+     */
     public function pluginDetails(): array
     {
         return [
@@ -31,6 +34,9 @@ class Plugin extends PluginBase
         $this->extendSettingsForm();
     }
 
+    /**
+     * @return array<string, array<string, mixed>>
+     */
     public function registerSettings(): array
     {
         return [
@@ -42,11 +48,15 @@ class Plugin extends PluginBase
                 'class' => Settings::class,
                 'order' => 500,
                 'keywords' => 'dropbox storage backup',
+                'size' => 'small',
                 'permissions' => ['renatio.dropboxadapter.access_settings'],
             ],
         ];
     }
 
+    /**
+     * @return array<string, array<string, mixed>>
+     */
     public function registerPermissions(): array
     {
         return [

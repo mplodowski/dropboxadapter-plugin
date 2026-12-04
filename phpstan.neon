@@ -1,0 +1,56 @@
+includes:
+    - ../../../vendor/larastan/larastan/extension.neon
+    - ../../../vendor/pestphp/pest-plugin-phpstan/extension.neon
+
+parameters:
+    level: 7
+
+    phpVersion:
+        min: 80000
+        max: 80499
+
+    paths:
+        - classes
+        - models
+        - providers
+        - Plugin.php
+        - tests
+
+    bootstrapFiles:
+        - ../../../vendor/autoload.php
+        - phpstan-bootstrap.php
+
+    scanDirectories:
+        - ../../../modules
+        - ../../../vendor/october/rain
+
+    excludePaths:
+        analyseAndScan:
+            - .phpunit.cache (?)
+
+    treatPhpDocTypesAsCertain: false
+
+    ignoreErrors:
+        # The plugin handler is attached to the controller with addDynamicMethod() at runtime.
+        -
+            identifier: method.notFound
+            message: '#Call to an undefined method Backend\\Classes\\Controller::onTestDropboxConnection\(\)#'
+            path: tests/Integration/TestConnectionHandlerTest.php
+
+        # Mail::pretend() is an October addition to the Laravel mailer, absent from the facade docblock.
+        -
+            identifier: staticMethod.notFound
+            message: '#Call to an undefined static method Illuminate\\Support\\Facades\\Mail::pretend\(\)#'
+            path: tests/OctoberPestTestCase.php
+
+        # Pest 5 declares these as readonly classes, which the parser rejects while phpVersion allows
+        # PHP 8.0, and without them the Pest extension cannot type $this in the harness. Drop both
+        # entries once the PHP 8.0 floor is raised to 8.2 or later.
+        -
+            identifier: class.notFound
+            message: '#unknown class Pest\\(Configuration|Expectations\\OppositeExpectation|PendingCalls\\TestCall)\.#'
+            path: tests/*
+        -
+            identifier: variable.undefined
+            message: '#^Undefined variable: \$this$#'
+            path: tests/Pest.php

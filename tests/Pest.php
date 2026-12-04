@@ -44,6 +44,7 @@ function dropboxClient(FilesystemAdapter $disk): Client
  * can be exercised without network access.
  *
  * @param  array<int, GuzzleHttp\Psr7\Response|Throwable>  $responses
+ * @return ArrayObject<int, array<string, mixed>>
  */
 function mockDropboxHttp(FilesystemAdapter $disk, array $responses): ArrayObject
 {
@@ -54,6 +55,7 @@ function mockDropboxHttp(FilesystemAdapter $disk, array $responses): ArrayObject
     $property = new ReflectionProperty(Client::class, 'client');
     $property->setValue(dropboxClient($disk), new GuzzleHttp\Client(['handler' => $stack]));
 
+    /** @var ArrayObject<int, array<string, mixed>> $history */
     return $history;
 }
 

@@ -23,9 +23,17 @@
         "spatie/dropbox-api": "^1.20.1"
     },
     "require-dev": {
-        "pestphp/pest": "^5.0"
+        "larastan/larastan": "^3.0",
+        "pestphp/pest": "^5.0",
+        "pestphp/pest-plugin-phpstan": "^5.0",
+        "pestphp/pest-plugin-rector": "^5.0",
+        "phpstan/phpstan": "^2.0",
+        "rector/rector": "^2.0"
     },
     "scripts": {
-        "test": "../../../vendor/bin/pest tests -c phpunit.xml"
+        "test": "../../../vendor/bin/pest tests -c phpunit.xml",
+        "stan": "../../../vendor/bin/phpstan analyse --memory-limit=1G",
+        "rector": "../../../vendor/bin/rector process --dry-run",
+        "rector:fix": "../../../vendor/bin/rector process"
     }
 }

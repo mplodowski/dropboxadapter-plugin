@@ -11,6 +11,20 @@ use October\Rain\Exception\ValidationException;
 use RuntimeException;
 use System\Behaviors\SettingsModel;
 
+/**
+ * @property string|null $auth_mode
+ * @property string|null $app_key
+ * @property string|null $app_secret
+ * @property string|null $refresh_token
+ * @property string|null $authorization_token
+ *
+ * @method mixed getSettingsValue(string $key, mixed $default = null)
+ * @method \stdClass getFieldConfig()
+ * @method void resetDefault()
+ * @method static static instance()
+ * @method static bool set(string|array<string, mixed> $key, mixed $value = null)
+ * @method static void clearInternalCache()
+ */
 class Settings extends Model
 {
     use Encryptable {
@@ -20,14 +34,19 @@ class Settings extends Model
 
     protected const CREDENTIAL_KEYS = ['app_key', 'app_secret', 'refresh_token', 'authorization_token'];
 
+    /** @var array<int, class-string> */
     public $implement = [SettingsModel::class];
 
+    /** @var string */
     public $settingsCode = 'renatio_dropboxadapter_settings';
 
+    /** @var string */
     public $settingsFields = 'fields.yaml';
 
+    /** @var list<string> */
     protected $encryptable = ['app_secret', 'refresh_token', 'authorization_token'];
 
+    /** @var array<string, string> */
     public $rules = [];
 
     /**
@@ -211,6 +230,9 @@ class Settings extends Model
     /**
      * A secret encrypted with a previous APP_KEY reads as empty, so the settings form
      * still opens and accepts new values. Null would make the model return the ciphertext.
+     *
+     * @param  string  $key
+     * @return mixed
      */
     public function getEncryptableValue($key)
     {
@@ -280,6 +302,9 @@ class Settings extends Model
         return $this->{$key};
     }
 
+    /**
+     * @return array<string, string>
+     */
     public function getAuthModeOptions(): array
     {
         return [

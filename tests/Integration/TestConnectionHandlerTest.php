@@ -8,23 +8,26 @@ use Renatio\DropboxAdapter\Models\Settings;
 beforeEach(function () {
     (fn () => $this->hasDatabaseCache = true)->call(app('system.helper'));
 
-    $this->tested = null;
-
-    app()->instance(ConnectionTester::class, new class($this) extends ConnectionTester
+    $this->tester = new class extends ConnectionTester
     {
-        public function __construct(private object $test)
-        {
-        }
+        /** @var array<string, mixed>|null */
+        public ?array $tested = null;
 
         public function test(array $config): array
         {
-            $this->test->tested = $config;
+            $this->tested = $config;
 
             return ['success' => true, 'message' => 'ok'];
         }
-    });
+    };
+
+    app()->instance(ConnectionTester::class, $this->tester);
 });
 
+/**
+ * @param  array<string, mixed>  $input
+ * @return array<string, string>
+ */
 function testConnectionWith(array $input): array
 {
     request()->setMethod('POST');
@@ -60,7 +63,7 @@ describe('Test connection handler', function () {
             'authorization_token' => '__hidden__',
         ]);
 
-        expect($this->tested)->toBe([
+        expect($this->tester->tested)->toBe([
             'app_key' => 'stored-key',
             'app_secret' => 'stored-secret',
             'refresh_token' => 'stored-refresh',
@@ -82,7 +85,7 @@ describe('Test connection handler', function () {
             'refresh_token' => '__hidden__',
         ]);
 
-        expect($this->tested)->toBe([
+        expect($this->tester->tested)->toBe([
             'app_key' => 'stored-key',
             'app_secret' => 'new-secret',
             'refresh_token' => 'stored-refresh',
@@ -98,7 +101,7 @@ describe('Test connection handler', function () {
             'authorization_token' => 'typed-token',
         ]);
 
-        expect($this->tested)->toBe(['authorization_token' => 'typed-token']);
+        expect($this->tester->tested)->toBe(['authorization_token' => 'typed-token']);
     });
 
     it('tests a pasted token without surrounding whitespace, as a save would store it', function () {
@@ -107,7 +110,7 @@ describe('Test connection handler', function () {
             'authorization_token' => " typed-token\n",
         ]);
 
-        expect($this->tested)->toBe(['authorization_token' => 'typed-token']);
+        expect($this->tester->tested)->toBe(['authorization_token' => 'typed-token']);
     });
 
     it('says the saved secrets cannot be decrypted after an APP_KEY change', function () {
@@ -128,7 +131,7 @@ describe('Test connection handler', function () {
         ]);
 
         expect($response['#dropboxConnectionResult'])->toContain('cannot be decrypted')
-            ->and($this->tested)->toBeNull();
+            ->and($this->tester->tested)->toBeNull();
     });
 
     it('asks for the credentials of the selected mode in backend terms when none are entered', function () {
@@ -136,7 +139,7 @@ describe('Test connection handler', function () {
 
         expect($response['#dropboxConnectionResult'])->toContain('Access token')
             ->not->toContain('[authorization_token]')
-            ->and($this->tested)->toBeNull();
+            ->and($this->tester->tested)->toBeNull();
     });
 
     it('names the missing fields by their labels', function () {
@@ -145,7 +148,7 @@ describe('Test connection handler', function () {
         expect($response['#dropboxConnectionResult'])->toContain('App secret')
             ->toContain('Refresh token')
             ->not->toContain('[app_secret')
-            ->and($this->tested)->toBeNull();
+            ->and($this->tester->tested)->toBeNull();
     });
 
     it('escapes the account name Dropbox returns', function () {

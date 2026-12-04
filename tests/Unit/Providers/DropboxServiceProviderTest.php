@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Renatio\DropboxAdapter\Classes\HttpClientFactory;
+use Renatio\DropboxAdapter\Classes\TemporaryUrlAdapter;
 use Renatio\DropboxAdapter\Models\Settings;
 use Spatie\Dropbox\RefreshableTokenProvider;
 
@@ -29,7 +30,7 @@ describe('DropboxServiceProvider', function () {
             $this->configureDropboxDisk('prefixed_dropbox', ['root' => '/backups/']);
             $disk = Storage::disk('prefixed_dropbox');
 
-            $history = mockDropboxHttp($disk, [new GuzzleHttp\Psr7\Response(200, [], json_encode(['name' => 'file.zip']))]);
+            $history = mockDropboxHttp($disk, [new GuzzleHttp\Psr7\Response(200, [], json_encode(['name' => 'file.zip'], JSON_THROW_ON_ERROR))]);
 
             $disk->put('file.zip', 'content');
 
@@ -42,7 +43,7 @@ describe('DropboxServiceProvider', function () {
             $this->configureDropboxDisk('rooted_url_disk', ['root' => '/backups']);
             $disk = Storage::disk('rooted_url_disk');
 
-            $history = mockDropboxHttp($disk, [new GuzzleHttp\Psr7\Response(200, [], json_encode(['link' => 'https://example.test/x']))]);
+            $history = mockDropboxHttp($disk, [new GuzzleHttp\Psr7\Response(200, [], json_encode(['link' => 'https://example.test/x'], JSON_THROW_ON_ERROR))]);
 
             $disk->url('backup.zip');
 
@@ -144,7 +145,10 @@ describe('DropboxServiceProvider', function () {
 
             mockDropboxHttp($disk, [new GuzzleHttp\Psr7\Response(409, [], '{"error_summary":"path/not_found/"}')]);
 
-            expect($disk->getAdapter()->getTemporaryUrl('missing.zip'))->toBeNull();
+            /** @var TemporaryUrlAdapter $adapter */
+            $adapter = $disk->getAdapter();
+
+            expect($adapter->getTemporaryUrl('missing.zip'))->toBeNull();
         });
 
         it('asks Dropbox for a temporary link', function () {
@@ -155,7 +159,7 @@ describe('DropboxServiceProvider', function () {
                 new GuzzleHttp\Psr7\Response(200, [], json_encode([
                     'link' => 'https://dl.dropboxusercontent.com/apitl/1/generated',
                     'metadata' => ['name' => 'backup.zip'],
-                ])),
+                ], JSON_THROW_ON_ERROR)),
             ]);
 
             expect($disk->temporaryUrl('backup.zip', now()->addHour()))
@@ -167,7 +171,7 @@ describe('DropboxServiceProvider', function () {
             $disk = Storage::disk('rooted_disk');
 
             $history = mockDropboxHttp($disk, [
-                new GuzzleHttp\Psr7\Response(200, [], json_encode(['link' => 'https://example.test/x'])),
+                new GuzzleHttp\Psr7\Response(200, [], json_encode(['link' => 'https://example.test/x'], JSON_THROW_ON_ERROR)),
             ]);
 
             $disk->temporaryUrl('backup.zip', now()->addHour());
@@ -270,10 +274,10 @@ describe('DropboxServiceProvider', function () {
         it('renews an expired access token and repeats the write', function () {
             $history = new ArrayObject;
             $stack = GuzzleHttp\HandlerStack::create(new GuzzleHttp\Handler\MockHandler([
-                new GuzzleHttp\Psr7\Response(200, [], json_encode(['access_token' => 'stale-token', 'expires_in' => 14400])),
-                new GuzzleHttp\Psr7\Response(401, [], json_encode(['error_summary' => 'expired_access_token/', 'error' => ['.tag' => 'expired_access_token']])),
-                new GuzzleHttp\Psr7\Response(200, [], json_encode(['access_token' => 'fresh-token', 'expires_in' => 14400])),
-                new GuzzleHttp\Psr7\Response(200, [], json_encode(['name' => 'note.txt', 'path_display' => '/note.txt', '.tag' => 'file'])),
+                new GuzzleHttp\Psr7\Response(200, [], json_encode(['access_token' => 'stale-token', 'expires_in' => 14400], JSON_THROW_ON_ERROR)),
+                new GuzzleHttp\Psr7\Response(401, [], json_encode(['error_summary' => 'expired_access_token/', 'error' => ['.tag' => 'expired_access_token']], JSON_THROW_ON_ERROR)),
+                new GuzzleHttp\Psr7\Response(200, [], json_encode(['access_token' => 'fresh-token', 'expires_in' => 14400], JSON_THROW_ON_ERROR)),
+                new GuzzleHttp\Psr7\Response(200, [], json_encode(['name' => 'note.txt', 'path_display' => '/note.txt', '.tag' => 'file'], JSON_THROW_ON_ERROR)),
             ]));
             $stack->push(GuzzleHttp\Middleware::history($history));
 
