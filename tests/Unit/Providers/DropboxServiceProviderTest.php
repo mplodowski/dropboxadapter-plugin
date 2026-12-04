@@ -1,6 +1,8 @@
 <?php
 
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Renatio\DropboxAdapter\Classes\HttpClientFactory;
 use Renatio\DropboxAdapter\Models\Settings;
 use Renatio\DropboxAdapter\Providers\DropboxServiceProvider;
 use Spatie\Dropbox\RefreshableTokenProvider;
@@ -264,11 +266,65 @@ describe('DropboxServiceProvider', function () {
                 ->toThrow(RuntimeException::class, 'cannot be decrypted');
         });
 
+        it('ignores the settings when their table cannot be read, as during install', function () {
+            (fn () => $this->hasDatabaseCache = true)->call(app('system.helper'));
+            config()->set('database.connections.not_migrated', ['driver' => 'sqlite', 'database' => ':memory:']);
+            $defaultConnection = DB::getDefaultConnection();
+            DB::setDefaultConnection('not_migrated');
+            Settings::clearInternalCache();
+            config()->set('filesystems.disks.before_migrations', ['driver' => 'dropbox']);
+
+            try {
+                expect(fn () => Storage::disk('before_migrations'))
+                    ->toThrow(InvalidArgumentException::class);
+            } finally {
+                DB::setDefaultConnection($defaultConnection);
+                Settings::clearInternalCache();
+            }
+        });
+
         it('still rejects a disk when neither source has credentials', function () {
             config()->set('filesystems.disks.nothing_configured', ['driver' => 'dropbox']);
 
             expect(fn () => Storage::disk('nothing_configured'))
                 ->toThrow(InvalidArgumentException::class);
+        });
+    });
+
+    describe('Token Refresh', function () {
+        it('renews an expired access token and repeats the write', function () {
+            $history = new ArrayObject;
+            $stack = GuzzleHttp\HandlerStack::create(new GuzzleHttp\Handler\MockHandler([
+                new GuzzleHttp\Psr7\Response(200, [], json_encode(['access_token' => 'stale-token', 'expires_in' => 14400])),
+                new GuzzleHttp\Psr7\Response(401, [], json_encode(['error_summary' => 'expired_access_token/', 'error' => ['.tag' => 'expired_access_token']])),
+                new GuzzleHttp\Psr7\Response(200, [], json_encode(['access_token' => 'fresh-token', 'expires_in' => 14400])),
+                new GuzzleHttp\Psr7\Response(200, [], json_encode(['name' => 'note.txt', 'path_display' => '/note.txt', '.tag' => 'file'])),
+            ]));
+            $stack->push(GuzzleHttp\Middleware::history($history));
+
+            app()->instance(HttpClientFactory::class, new class($stack) extends HttpClientFactory
+            {
+                public function __construct(private GuzzleHttp\HandlerStack $stack)
+                {
+                }
+
+                public function forDisk(?callable $handler = null): GuzzleHttp\Client
+                {
+                    return new GuzzleHttp\Client(['handler' => $this->stack]);
+                }
+            });
+
+            config()->set('filesystems.disks.expiring', [
+                'driver' => 'dropbox',
+                'app_key' => 'key',
+                'app_secret' => 'secret',
+                'refresh_token' => 'refresh',
+            ]);
+
+            expect(Storage::disk('expiring')->put('note.txt', 'hello'))->toBeTrue()
+                ->and($history)->toHaveCount(4)
+                ->and($history[3]['request']->getHeaderLine('Authorization'))->toBe('Bearer fresh-token')
+                ->and((string) $history[3]['request']->getBody())->toBe('hello');
         });
     });
 

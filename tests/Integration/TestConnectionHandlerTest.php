@@ -148,6 +148,21 @@ describe('Test connection handler', function () {
             ->and($this->tested)->toBeNull();
     });
 
+    it('escapes the account name Dropbox returns', function () {
+        app()->instance(ConnectionTester::class, new class extends ConnectionTester
+        {
+            public function test(array $config): array
+            {
+                return ['success' => true, 'message' => 'Connected as <script>alert(1)</script>.'];
+            }
+        });
+
+        $response = testConnectionWith(['auth_mode' => 'authorization_token', 'authorization_token' => 'token']);
+
+        expect($response['#dropboxConnectionResult'])->toContain('&lt;script&gt;')
+            ->not->toContain('<script>');
+    });
+
     it('prefixes errors with text, not only colour', function () {
         $response = testConnectionWith(['auth_mode' => 'authorization_token', 'authorization_token' => '']);
 
