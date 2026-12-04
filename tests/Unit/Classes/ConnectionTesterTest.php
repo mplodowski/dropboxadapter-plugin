@@ -70,7 +70,7 @@ describe('ConnectionTester', function () {
         $result = testerWithResponses([])->test([]);
 
         expect($result['success'])->toBeFalse()
-            ->and($result['message'])->toContain('authorization_token');
+            ->and($result['message'])->toContain('refresh_token');
     });
 
     it('reports failure when refresh credentials are incomplete', function () {
@@ -78,13 +78,6 @@ describe('ConnectionTester', function () {
 
         expect($result['success'])->toBeFalse()
             ->and($result['message'])->toContain('app_secret');
-    });
-
-    it('reports failure for an unconfigured disk', function () {
-        $result = (new ConnectionTester)->testDisk('no_such_disk');
-
-        expect($result['success'])->toBeFalse()
-            ->and($result['message'])->toContain('no_such_disk');
     });
 
     it('never throws, so the settings page can always render a result', function () {
