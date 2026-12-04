@@ -21,6 +21,14 @@ class RetryHandler
 {
     protected const MAX_RETRIES = 3;
 
+    protected const NON_REPEATABLE_ENDPOINTS = [
+        'files/delete',
+        'files/move',
+        'files/copy',
+        'files/create_folder',
+        'files/upload_session/finish',
+    ];
+
     /**
      * Base delay in milliseconds, doubled on each attempt.
      */
@@ -62,7 +70,7 @@ class RetryHandler
             }
 
             if ($exception instanceof ConnectException) {
-                return self::neverSent($exception);
+                return self::neverSent($exception) || self::isSafeToResend($request);
             }
 
             return $response !== null
@@ -81,13 +89,36 @@ class RetryHandler
     }
 
     /**
-     * Guzzle also reports a timeout during the transfer as a ConnectException. Resending
-     * such a request could repeat a delete or move Dropbox already carried out, and cURL
-     * cannot rewind a non-seekable body it has started reading.
+     * Guzzle also reports a timeout or a dropped connection during the transfer as a
+     * ConnectException, so only cURL's timing proves the request never went out.
      */
     protected static function neverSent(ConnectException $exception): bool
     {
-        return (float) ($exception->getHandlerContext()['pretransfer_time'] ?? 0) === 0.0;
+        $pretransferTime = $exception->getHandlerContext()['pretransfer_time'] ?? null;
+
+        return is_numeric($pretransferTime) && (float) $pretransferTime === 0.0;
+    }
+
+    /**
+     * A request that may have reached Dropbox is resent only if repeating it cannot
+     * change the outcome: cURL cannot rewind a non-seekable body it has started reading,
+     * and a repeated delete or move fails although the first one succeeded.
+     */
+    protected static function isSafeToResend(RequestInterface $request): bool
+    {
+        if (! $request->getBody()->isSeekable()) {
+            return false;
+        }
+
+        $path = $request->getUri()->getPath();
+
+        foreach (self::NON_REPEATABLE_ENDPOINTS as $endpoint) {
+            if (str_starts_with($path, '/2/' . $endpoint)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     protected static function isRetryable(int $status): bool

@@ -12,7 +12,7 @@ describe('HttpClientFactory', function () {
         expect($client->getConfig('connect_timeout'))->toBeGreaterThan(0)
             ->and($client->getConfig('timeout'))->toBeNull()
             ->and($client->getConfig('curl'))->toHaveKeys([CURLOPT_LOW_SPEED_LIMIT, CURLOPT_LOW_SPEED_TIME]);
-    });
+    })->skip(! extension_loaded('curl'), 'The stall limit is a cURL option.');
 
     it('bounds the connection test and does not wait out a Retry-After', function () {
         $mock = new MockHandler([

@@ -57,7 +57,7 @@ describe('RetryHandler', function () {
 
     it('retries connection failures', function () {
         [$client] = retryingClient([
-            new ConnectException('Connection refused', new Request('GET', 'https://api.dropboxapi.com/test')),
+            new ConnectException('Connection refused', new Request('GET', 'https://api.dropboxapi.com/test'), null, ['errno' => 7, 'pretransfer_time' => 0.0]),
             new Response(200, [], 'ok'),
         ]);
 
@@ -165,5 +165,26 @@ describe('RetryHandler', function () {
         ]);
 
         expect($client->send($request)->getStatusCode())->toBe(200);
+    });
+
+    it('retries a read whose connection dropped after the request went out', function () {
+        $request = new Request('POST', 'https://content.dropboxapi.com/2/files/download');
+        [$client] = retryingClient([
+            new ConnectException('cURL error 52: Empty reply from server', $request, null, ['errno' => 52, 'pretransfer_time' => 0.01]),
+            new Response(200),
+        ]);
+
+        expect($client->send($request)->getStatusCode())->toBe(200);
+    });
+
+    it('does not resend a delete when the handler cannot tell whether it went out', function () {
+        $request = new Request('POST', 'https://api.dropboxapi.com/2/files/delete_v2');
+        [$client, $delays] = retryingClient([
+            new ConnectException('Connection reset', $request),
+            new Response(200),
+        ]);
+
+        expect(fn () => $client->send($request))->toThrow(ConnectException::class)
+            ->and($delays)->toHaveCount(0);
     });
 });

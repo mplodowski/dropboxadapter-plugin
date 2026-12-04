@@ -19,9 +19,13 @@ class HttpClientFactory
      */
     protected const STALL_SPEED = 1024;
 
-    protected const STALL_TIMEOUT = 60;
+    /**
+     * cURL counts the wait for Dropbox's answer as a stall, and committing a large upload
+     * session or deleting a big folder can take minutes.
+     */
+    protected const STALL_TIMEOUT = 300;
 
-    protected const CONNECTION_TEST_TIMEOUT = 15;
+    protected const CONNECTION_TEST_TIMEOUT = 10;
 
     public static function forDisk(?callable $handler = null): GuzzleClient
     {
