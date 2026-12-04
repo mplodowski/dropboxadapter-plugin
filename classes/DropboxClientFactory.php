@@ -20,7 +20,14 @@ class DropboxClientFactory
      */
     public function forConnectionTest(array $config): Client
     {
-        return $this->make($config, app(HttpClientFactory::class)->forConnectionTest());
+        $httpClient = app(HttpClientFactory::class)->forConnectionTest();
+        $tokenProvider = (new TokenProviderFactory)->make($config, $httpClient);
+
+        if ($tokenProvider instanceof RefreshTokenProvider) {
+            $tokenProvider->forgetCachedState();
+        }
+
+        return new Client($tokenProvider, $httpClient);
     }
 
     /**
