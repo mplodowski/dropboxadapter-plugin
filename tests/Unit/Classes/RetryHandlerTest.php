@@ -3,8 +3,10 @@
 use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\Psr7\NoSeekStream;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
+use GuzzleHttp\Psr7\Utils;
 use Renatio\DropboxAdapter\Classes\RetryHandler;
 
 /**
@@ -130,5 +132,17 @@ describe('RetryHandler', function () {
         $client->request('GET', 'https://api.dropboxapi.com/test');
 
         expect($delays->getArrayCopy())->toBe([1000]);
+    });
+
+    it('does not resend a body it cannot rewind, which would upload an empty file', function () {
+        [$client, $delays] = retryingClient([new Response(503), new Response(200)]);
+
+        $response = $client->request('POST', 'https://content.dropboxapi.com/2/files/upload', [
+            'body' => new NoSeekStream(Utils::streamFor('HELLO WORLD')),
+            'http_errors' => false,
+        ]);
+
+        expect($response->getStatusCode())->toBe(503)
+            ->and($delays)->toHaveCount(0);
     });
 });

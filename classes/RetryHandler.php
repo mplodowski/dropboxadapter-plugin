@@ -57,7 +57,7 @@ class RetryHandler
             ?ResponseInterface $response = null,
             ?TransferException $exception = null,
         ): bool {
-            if ($retries >= self::MAX_RETRIES) {
+            if ($retries >= self::MAX_RETRIES || ! $request->getBody()->isSeekable()) {
                 return false;
             }
 

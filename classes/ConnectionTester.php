@@ -2,7 +2,6 @@
 
 namespace Renatio\DropboxAdapter\Classes;
 
-use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
 use Illuminate\Support\Facades\Log;
@@ -70,9 +69,11 @@ class ConnectionTester
      */
     protected function client(array $config): Client
     {
+        $httpClient = HttpClientFactory::forConnectionTest();
+
         return new Client(
-            (new TokenProviderFactory)->make($config),
-            new GuzzleClient(['handler' => RetryHandler::stack()]),
+            (new TokenProviderFactory)->make($config, $httpClient),
+            $httpClient,
         );
     }
 

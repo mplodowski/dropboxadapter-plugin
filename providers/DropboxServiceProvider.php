@@ -2,13 +2,12 @@
 
 namespace Renatio\DropboxAdapter\Providers;
 
-use GuzzleHttp\Client as GuzzleClient;
 use Illuminate\Database\QueryException;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\ServiceProvider;
 use League\Flysystem\Filesystem;
-use Renatio\DropboxAdapter\Classes\RetryHandler;
+use Renatio\DropboxAdapter\Classes\HttpClientFactory;
 use Renatio\DropboxAdapter\Classes\TemporaryUrlAdapter;
 use Renatio\DropboxAdapter\Classes\TokenProviderFactory;
 use Renatio\DropboxAdapter\Models\Settings;
@@ -24,9 +23,11 @@ class DropboxServiceProvider extends ServiceProvider
         Storage::extend('dropbox', function ($app, $config) use ($provider) {
             $config = $provider->withSettingsFallback($config);
 
+            $httpClient = HttpClientFactory::forDisk();
+
             $client = new Client(
-                (new TokenProviderFactory)->make($config),
-                new GuzzleClient(['handler' => RetryHandler::stack()]),
+                (new TokenProviderFactory)->make($config, $httpClient),
+                $httpClient,
             );
 
             $adapter = new TemporaryUrlAdapter($client, rtrim($config['root'] ?? '', '/'));
