@@ -7,7 +7,7 @@ use Renatio\DropboxAdapter\Classes\HttpClientFactory;
 
 describe('HttpClientFactory', function () {
     it('limits how long the disk client waits for a connection or a stalled transfer', function () {
-        $client = HttpClientFactory::forDisk();
+        $client = (new HttpClientFactory)->forDisk();
 
         expect($client->getConfig('connect_timeout'))->toBeGreaterThan(0)
             ->and($client->getConfig('timeout'))->toBeNull()
@@ -19,7 +19,7 @@ describe('HttpClientFactory', function () {
             new Response(429, ['Retry-After' => '60'], '{"error_summary":"too_many_requests/"}'),
             new Response(200),
         ]);
-        $client = HttpClientFactory::forConnectionTest($mock);
+        $client = (new HttpClientFactory)->forConnectionTest($mock);
 
         $started = microtime(true);
 

@@ -27,7 +27,7 @@ class HttpClientFactory
 
     protected const CONNECTION_TEST_TIMEOUT = 10;
 
-    public static function forDisk(?callable $handler = null): GuzzleClient
+    public function forDisk(?callable $handler = null): GuzzleClient
     {
         $options = [
             'handler' => RetryHandler::stack($handler),
@@ -48,7 +48,7 @@ class HttpClientFactory
      * Runs inside a backend request, so it fails fast instead of retrying: the user can
      * simply test again.
      */
-    public static function forConnectionTest(?callable $handler = null): GuzzleClient
+    public function forConnectionTest(?callable $handler = null): GuzzleClient
     {
         return new GuzzleClient([
             'handler' => HandlerStack::create($handler),

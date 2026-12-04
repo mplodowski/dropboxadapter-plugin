@@ -57,7 +57,7 @@ describe('RetryHandler', function () {
 
     it('retries connection failures', function () {
         [$client] = retryingClient([
-            new ConnectException('Connection refused', new Request('GET', 'https://api.dropboxapi.com/test'), null, ['errno' => 7, 'pretransfer_time' => 0.0]),
+            new ConnectException('Connection refused', new Request('GET', 'https://api.dropboxapi.com/test')),
             new Response(200, [], 'ok'),
         ]);
 
@@ -146,17 +146,6 @@ describe('RetryHandler', function () {
             ->and($delays)->toHaveCount(0);
     });
 
-    it('does not resend a request that timed out after it was sent', function () {
-        $request = new Request('POST', 'https://api.dropboxapi.com/2/files/delete_v2');
-        [$client, $delays] = retryingClient([
-            new ConnectException('cURL error 28: Operation too slow', $request, null, ['errno' => 28, 'pretransfer_time' => 0.3]),
-            new Response(200),
-        ]);
-
-        expect(fn () => $client->send($request))->toThrow(ConnectException::class)
-            ->and($delays)->toHaveCount(0);
-    });
-
     it('does not resend a body it cannot rewind even when the connection never opened', function () {
         $request = new Request('POST', 'https://content.dropboxapi.com/2/files/upload', [], new NoSeekStream(Utils::streamFor('HELLO WORLD')));
         [$client, $delays] = retryingClient([
@@ -168,34 +157,4 @@ describe('RetryHandler', function () {
             ->and($delays)->toHaveCount(0);
     });
 
-    it('does not resend a delete after a server error, but does after throttling', function () {
-        [$failing, $failingDelays] = retryingClient([new Response(503), new Response(200)]);
-        [$throttled] = retryingClient([throttled(), new Response(200)]);
-        $delete = new Request('POST', 'https://api.dropboxapi.com/2/files/delete_v2');
-
-        expect($failing->send($delete, ['http_errors' => false])->getStatusCode())->toBe(503)
-            ->and($failingDelays)->toHaveCount(0)
-            ->and($throttled->send($delete)->getStatusCode())->toBe(200);
-    });
-
-    it('retries a read whose connection dropped after the request went out', function () {
-        $request = new Request('POST', 'https://content.dropboxapi.com/2/files/download');
-        [$client] = retryingClient([
-            new ConnectException('cURL error 52: Empty reply from server', $request, null, ['errno' => 52, 'pretransfer_time' => 0.01]),
-            new Response(200),
-        ]);
-
-        expect($client->send($request)->getStatusCode())->toBe(200);
-    });
-
-    it('does not resend a delete when the handler cannot tell whether it went out', function () {
-        $request = new Request('POST', 'https://api.dropboxapi.com/2/files/delete_v2');
-        [$client, $delays] = retryingClient([
-            new ConnectException('Connection reset', $request),
-            new Response(200),
-        ]);
-
-        expect(fn () => $client->send($request))->toThrow(ConnectException::class)
-            ->and($delays)->toHaveCount(0);
-    });
 });

@@ -21,14 +21,6 @@ class RetryHandler
 {
     protected const MAX_RETRIES = 3;
 
-    protected const NON_REPEATABLE_ENDPOINTS = [
-        'files/delete',
-        'files/move',
-        'files/copy',
-        'files/create_folder',
-        'files/upload_session/finish',
-    ];
-
     /**
      * Base delay in milliseconds, doubled on each attempt.
      */
@@ -65,18 +57,16 @@ class RetryHandler
             ?ResponseInterface $response = null,
             ?TransferException $exception = null,
         ): bool {
-            // Guzzle reads a small body into memory before connecting, so even an unsent one is consumed.
+            // A non-seekable body cannot be rewound, and Guzzle reads a small one before connecting, so a resend is empty.
             if ($retries >= self::MAX_RETRIES || ! $request->getBody()->isSeekable()) {
                 return false;
             }
 
             if ($exception instanceof ConnectException) {
-                return self::neverSent($exception) || self::isRepeatable($request);
+                return true;
             }
 
-            $status = $response?->getStatusCode();
-
-            return $status === 429 || ($status >= 500 && self::isRepeatable($request));
+            return $response !== null && self::isRetryable($response->getStatusCode());
         };
     }
 
@@ -89,33 +79,9 @@ class RetryHandler
         };
     }
 
-    /**
-     * Guzzle also reports a timeout or a dropped connection during the transfer as a
-     * ConnectException, so only cURL's timing proves the request never went out.
-     */
-    protected static function neverSent(ConnectException $exception): bool
+    protected static function isRetryable(int $status): bool
     {
-        $pretransferTime = $exception->getHandlerContext()['pretransfer_time'] ?? null;
-
-        return is_numeric($pretransferTime) && (float) $pretransferTime === 0.0;
-    }
-
-    /**
-     * A request Dropbox may already have carried out is resent only if repeating it cannot
-     * change the outcome: a repeated delete or move fails although the first one succeeded.
-     * A 429 is always safe, because Dropbox rejected the request without acting on it.
-     */
-    protected static function isRepeatable(RequestInterface $request): bool
-    {
-        $path = $request->getUri()->getPath();
-
-        foreach (self::NON_REPEATABLE_ENDPOINTS as $endpoint) {
-            if (str_starts_with($path, '/2/' . $endpoint)) {
-                return false;
-            }
-        }
-
-        return true;
+        return $status === 429 || $status >= 500;
     }
 
     /**
