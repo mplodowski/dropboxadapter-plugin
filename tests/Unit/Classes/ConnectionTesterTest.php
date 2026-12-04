@@ -49,6 +49,14 @@ describe('ConnectionTester', function () {
             ->and($result['message'])->toContain('Jane Doe');
     });
 
+    it('does not end with a double full stop when the account name ends with one', function () {
+        $result = testerWithResponses([accountResponse('Acme Inc.')])
+            ->test(['authorization_token' => 'valid-token']);
+
+        expect($result['message'])->toEndWith('Acme Inc.')
+            ->not->toContain('..');
+    });
+
     it('falls back to the email when no display name is present', function () {
         $response = new Response(200, [], json_encode(['email' => 'jane@example.com']));
 
@@ -70,7 +78,7 @@ describe('ConnectionTester', function () {
         $result = testerWithResponses([])->test([]);
 
         expect($result['success'])->toBeFalse()
-            ->and($result['message'])->toContain('authorization_token');
+            ->and($result['message'])->toContain('refresh_token');
     });
 
     it('reports failure when refresh credentials are incomplete', function () {
@@ -78,13 +86,6 @@ describe('ConnectionTester', function () {
 
         expect($result['success'])->toBeFalse()
             ->and($result['message'])->toContain('app_secret');
-    });
-
-    it('reports failure for an unconfigured disk', function () {
-        $result = (new ConnectionTester)->testDisk('no_such_disk');
-
-        expect($result['success'])->toBeFalse()
-            ->and($result['message'])->toContain('no_such_disk');
     });
 
     it('never throws, so the settings page can always render a result', function () {

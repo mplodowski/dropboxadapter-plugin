@@ -10,4 +10,5 @@ v4.1.0:
     - Add OAuth2 refresh token support and a backend settings page with a connection test.
     - Retry throttled and transient Dropbox requests, with connection and stall timeouts.
     - Support temporary URLs on the disk.
+    - Translate the plugin into nine languages, including Polish.
     - The `root` disk option now scopes reads and writes to that folder (see UPGRADE.md).

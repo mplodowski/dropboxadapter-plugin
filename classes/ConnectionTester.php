@@ -43,25 +43,9 @@ class ConnectionTester
         return [
             'success' => true,
             'message' => trans('renatio.dropboxadapter::lang.settings.connection_ok', [
-                'account' => $this->accountName($account),
+                'account' => rtrim($this->accountName($account), '.'),
             ]),
         ];
-    }
-
-    /**
-     * Tests the credentials stored on an existing filesystem disk.
-     *
-     * @return array{success: bool, message: string}
-     */
-    public function testDisk(string $disk): array
-    {
-        $config = config("filesystems.disks.{$disk}");
-
-        if (! is_array($config)) {
-            return $this->failure(trans('renatio.dropboxadapter::lang.settings.disk_missing', ['disk' => $disk]));
-        }
-
-        return $this->test($config);
     }
 
     /**
