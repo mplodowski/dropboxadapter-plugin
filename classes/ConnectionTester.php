@@ -6,23 +6,28 @@ use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
+use Renatio\DropboxAdapter\Models\Settings;
 use Spatie\Dropbox\Client;
 use Spatie\Dropbox\Exceptions\BadRequest;
 use Throwable;
 
 /**
- * Checks the account endpoint rather than writing to the disk, so a test leaves no files behind.
+ * Probes the permissions with calls that create no files, so a test leaves nothing behind.
  */
 class ConnectionTester
 {
+    protected const SPACE_WARNING_RATIO = 0.9;
+
     /**
      * @param  array<string, mixed>  $config
-     * @return array{success: bool, message: string}
+     * @return array{success: bool, message: string, warnings?: list<string>}
      */
     public function test(array $config): array
     {
         try {
-            $account = $this->client($config)->getAccountInfo();
+            $client = $this->client($config);
+            $account = $client->getAccountInfo();
+            $this->probePermissions($client, $config['root'] ?? '');
         } catch (InvalidArgumentException $e) {
             return $this->failure($e->getMessage());
         } catch (BadRequest $e) {
@@ -37,12 +42,115 @@ class ConnectionTester
             return $this->failure($e->getMessage());
         }
 
+        return $this->success($client, $account, $config);
+    }
+
+    /**
+     * @param  array<string, mixed>  $account
+     * @param  array<string, mixed>  $config
+     * @return array{success: bool, message: string, warnings?: list<string>}
+     */
+    protected function success(Client $client, array $account, array $config): array
+    {
+        $warnings = [];
+
+        if (Settings::isShortLivedToken($config['authorization_token'] ?? null) && ! isset($config['refresh_token'])) {
+            $warnings[] = trans('renatio.dropboxadapter::lang.settings.short_lived_token');
+        }
+
+        $replace = ['account' => rtrim($this->accountName($account), '.')];
+        $usage = $this->spaceUsage($client);
+
+        if ($usage === null) {
+            return [
+                'success' => true,
+                'message' => trans('renatio.dropboxadapter::lang.settings.connection_ok', $replace),
+                'warnings' => $warnings,
+            ];
+        }
+
+        [$used, $allocated] = $usage;
+        $ratio = $used / $allocated;
+
+        if ($ratio > self::SPACE_WARNING_RATIO) {
+            $warnings[] = trans('renatio.dropboxadapter::lang.settings.space_almost_full', [
+                'percent' => (int) floor($ratio * 100),
+            ]);
+        }
+
         return [
             'success' => true,
-            'message' => trans('renatio.dropboxadapter::lang.settings.connection_ok', [
-                'account' => rtrim($this->accountName($account), '.'),
+            'message' => trans('renatio.dropboxadapter::lang.settings.connection_ok_usage', $replace + [
+                'used' => $this->formatBytes($used),
+                'allocated' => $this->formatBytes($allocated),
             ]),
+            'warnings' => $warnings,
         ];
+    }
+
+    /**
+     * A folder cursor needs files.metadata.read, and a closed empty upload session needs
+     * files.content.write without ever becoming a file. A missing root folder only means
+     * nothing was uploaded yet.
+     */
+    protected function probePermissions(Client $client, mixed $root): void
+    {
+        $path = is_string($root) ? trim($root, '/') : '';
+
+        try {
+            $client->rpcEndpointRequest('files/list_folder/get_latest_cursor', ['path' => $path === '' ? '' : "/{$path}"]);
+        } catch (BadRequest $e) {
+            if (! str_starts_with($e->getMessage(), 'path/not_found')) {
+                throw $e;
+            }
+        }
+
+        $client->uploadSessionStart('', true);
+    }
+
+    /**
+     * A team member's usage counts against the team's space, unless the team gave them
+     * a quota of their own.
+     *
+     * @return array{int, int}|null
+     */
+    protected function spaceUsage(Client $client): ?array
+    {
+        try {
+            $usage = $client->rpcEndpointRequest('users/get_space_usage');
+        } catch (Throwable $e) {
+            Log::warning($e);
+
+            return null;
+        }
+
+        $allocation = $usage['allocation'] ?? [];
+        $used = $usage['used'] ?? null;
+        $allocated = $allocation['allocated'] ?? null;
+
+        if (($allocation['.tag'] ?? null) === 'team') {
+            $memberQuota = $allocation['user_within_team_space_allocated'] ?? 0;
+
+            if (is_int($memberQuota) && $memberQuota > 0) {
+                $allocated = $memberQuota;
+            } else {
+                $used = $allocation['used'] ?? null;
+            }
+        }
+
+        return is_int($used) && is_int($allocated) && $allocated > 0 ? [$used, $allocated] : null;
+    }
+
+    protected function formatBytes(int $bytes): string
+    {
+        $units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+        $power = 0;
+
+        while (round($bytes / 1024 ** $power, 1) >= 1024 && $power < count($units) - 1) {
+            $power++;
+        }
+
+        return round($bytes / 1024 ** $power, 1) . ' ' . $units[$power];
     }
 
     /**
@@ -82,9 +190,12 @@ class ConnectionTester
         }
 
         $status = $response->getStatusCode();
-        $summary = json_decode((string) $response->getBody(), true)['error_summary'] ?? null;
+        $body = json_decode((string) $response->getBody(), true);
+        $summary = $body['error_summary'] ?? null;
+        $scope = $body['error']['required_scope'] ?? null;
 
         return match (true) {
+            $status === 401 && is_string($scope) && $scope !== '' => trans('renatio.dropboxadapter::lang.settings.missing_scope', ['scope' => $scope]),
             $status === 429 || $status >= 500 => trans('renatio.dropboxadapter::lang.settings.dropbox_unavailable', ['status' => $status]),
             is_string($summary) && $summary !== '' => trans('renatio.dropboxadapter::lang.settings.dropbox_rejected', ['reason' => rtrim($summary, '/.')]),
             $status === 401 => trans('renatio.dropboxadapter::lang.settings.invalid_credentials'),
@@ -93,7 +204,7 @@ class ConnectionTester
     }
 
     /**
-     * @return array{success: bool, message: string}
+     * @return array{success: bool, message: string, warnings?: list<string>}
      */
     protected function failure(string $message): array
     {

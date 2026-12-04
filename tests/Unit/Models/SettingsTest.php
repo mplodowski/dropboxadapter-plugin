@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use October\Rain\Exception\ValidationException;
+use October\Rain\Support\Facades\Flash;
 use Renatio\DropboxAdapter\Models\Settings;
 
 /**
@@ -382,5 +383,17 @@ describe('Settings', function () {
         Settings::set(['auth_mode' => 'authorization_token', 'authorization_token' => 'tok2']);
 
         expect(Settings::credentials())->toBe(['authorization_token' => 'tok2']);
+    });
+
+    it('warns on save that an sl. access token is short-lived', function () {
+        Flash::purge();
+
+        saveSettingsFormWith(['auth_mode' => 'authorization_token', 'authorization_token' => 'long-lived']);
+        $longLived = Flash::warning();
+
+        saveSettingsFormWith(['auth_mode' => 'authorization_token', 'authorization_token' => ' sl.short-lived']);
+
+        expect($longLived)->toBe([])
+            ->and(Flash::warning())->toHaveCount(1);
     });
 });

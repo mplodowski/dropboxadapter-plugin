@@ -40,9 +40,30 @@ function accountResponse(string $displayName = 'Jane Doe'): Response
     ], JSON_THROW_ON_ERROR));
 }
 
+/**
+ * @return list<Response>
+ */
+function connectedResponses(string $displayName = 'Jane Doe', ?Response $spaceUsage = null): array
+{
+    return [
+        accountResponse($displayName),
+        new Response(200, [], '{"cursor":"c"}'),
+        new Response(200, [], '{"session_id":"probe"}'),
+        $spaceUsage ?? spaceUsageResponse(1024, 1024 ** 4),
+    ];
+}
+
+function spaceUsageResponse(int $used, int $allocated): Response
+{
+    return new Response(200, [], json_encode([
+        'used' => $used,
+        'allocation' => ['.tag' => 'individual', 'allocated' => $allocated],
+    ], JSON_THROW_ON_ERROR));
+}
+
 describe('ConnectionTester', function () {
     it('reports success and the account name', function () {
-        $result = testerWithResponses([accountResponse('Jane Doe')])
+        $result = testerWithResponses(connectedResponses('Jane Doe'))
             ->test(['authorization_token' => 'valid-token']);
 
         expect($result['success'])->toBeTrue()
@@ -50,7 +71,7 @@ describe('ConnectionTester', function () {
     });
 
     it('does not end with a double full stop when the account name ends with one', function () {
-        $result = testerWithResponses([accountResponse('Acme Inc.')])
+        $result = testerWithResponses(connectedResponses('Acme Inc.', new Response(500)))
             ->test(['authorization_token' => 'valid-token']);
 
         expect($result['message'])->toEndWith('Acme Inc.')
@@ -60,7 +81,7 @@ describe('ConnectionTester', function () {
     it('falls back to the email when no display name is present', function () {
         $response = new Response(200, [], json_encode(['email' => 'jane@example.com'], JSON_THROW_ON_ERROR));
 
-        $result = testerWithResponses([$response])->test(['authorization_token' => 'valid-token']);
+        $result = testerWithResponses([$response, ...array_slice(connectedResponses(), 1)])->test(['authorization_token' => 'valid-token']);
 
         expect($result['success'])->toBeTrue()
             ->and($result['message'])->toContain('jane@example.com');
@@ -126,7 +147,7 @@ describe('ConnectionTester', function () {
         $handler = new MockHandler([
             new Response(400, [], '{"error":"invalid_grant","error_description":"refresh token is invalid or revoked"}'),
             new Response(200, [], json_encode(['access_token' => 'fresh-token', 'expires_in' => 14400], JSON_THROW_ON_ERROR)),
-            accountResponse('Jane Doe'),
+            ...connectedResponses(),
         ]);
 
         app()->instance(Renatio\DropboxAdapter\Classes\HttpClientFactory::class, new class($handler) extends Renatio\DropboxAdapter\Classes\HttpClientFactory
@@ -145,5 +166,50 @@ describe('ConnectionTester', function () {
 
         expect((new ConnectionTester)->test($credentials)['success'])->toBeFalse()
             ->and((new ConnectionTester)->test($credentials)['success'])->toBeTrue();
+    });
+
+    it('names the missing write permission and where to enable it', function () {
+        $result = testerWithResponses([
+            accountResponse(),
+            new Response(200, [], '{"cursor":"c"}'),
+            new Response(401, [], '{"error_summary":"missing_scope/..","error":{".tag":"missing_scope","required_scope":"files.content.write"}}'),
+        ])->test(['authorization_token' => 'valid-token']);
+
+        expect($result['success'])->toBeFalse()
+            ->and($result['message'])->toContain('files.content.write')
+            ->toContain('App Console');
+    });
+
+    it('warns that an sl. access token is short-lived', function () {
+        $result = testerWithResponses(connectedResponses())->test(['authorization_token' => 'sl.short-lived']);
+
+        expect($result['success'])->toBeTrue()
+            ->and($result['warnings'] ?? [])->toHaveCount(1)
+            ->and($result['warnings'][0] ?? '')->toContain('4 hours');
+    });
+
+    it('reports the space used on the account', function () {
+        $result = testerWithResponses(connectedResponses('Jane Doe', spaceUsageResponse((int) (12.3 * 1024 ** 3), 2 * 1024 ** 4)))
+            ->test(['authorization_token' => 'valid-token']);
+
+        expect($result['message'])->toBe('Connected as Jane Doe. 12.3 GB of 2 TB used.')
+            ->and($result['warnings'] ?? [])->toBeEmpty();
+    });
+
+    it('warns when the account is more than 90 percent full', function () {
+        $result = testerWithResponses(connectedResponses('Jane Doe', spaceUsageResponse(95 * 1024 ** 3, 100 * 1024 ** 3)))
+            ->test(['authorization_token' => 'valid-token']);
+
+        expect($result['success'])->toBeTrue()
+            ->and($result['warnings'] ?? [])->toHaveCount(1)
+            ->and($result['warnings'][0] ?? '')->toContain('95%');
+    });
+
+    it('still succeeds without the usage when Dropbox does not return it', function () {
+        $result = testerWithResponses(connectedResponses('Jane Doe', new Response(500, [], 'server exploded')))
+            ->test(['authorization_token' => 'valid-token']);
+
+        expect($result['success'])->toBeTrue()
+            ->and($result['message'])->toBe('Connected as Jane Doe.');
     });
 });
