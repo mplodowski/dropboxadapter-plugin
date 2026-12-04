@@ -42,7 +42,7 @@ return [
         'test_connection' => 'Vérifie les identifiants auprès de l\'API Dropbox sans écrire aucun fichier.',
     ],
     'exception' => [
-        'missing_credentials' => 'Le disque Dropbox n\'a pas d\'identifiants. Saisissez-les dans Paramètres > Dropbox Adapter, ou ajoutez [app_key], [app_secret] et [refresh_token] au disque dans config/filesystems.php.',
+        'missing_credentials' => 'Le disque Dropbox n\'a pas d\'identifiants. Saisissez-les dans Paramètres > Dropbox Adapter, ou ajoutez [app_key], [app_secret] et [refresh_token] (ou, avec l\'ancienne méthode, [authorization_token]) au disque dans config/filesystems.php.',
         'incomplete_credentials' => 'Il manque au disque Dropbox des données nécessaires au jeton d\'actualisation : [:keys]. Complétez-les dans Paramètres > Dropbox Adapter ou dans config/filesystems.php.',
         'undecryptable_credentials' => 'Les identifiants Dropbox enregistrés dans le backend ne peuvent pas être déchiffrés, probablement parce que APP_KEY a changé. Saisissez-les à nouveau dans Paramètres > Dropbox Adapter.',
         'no_access_token' => 'Dropbox n\'a pas renvoyé de jeton d\'accès pour le jeton d\'actualisation fourni.',

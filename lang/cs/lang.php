@@ -42,7 +42,7 @@ return [
         'test_connection' => 'Ověří přihlašovací údaje přes API Dropboxu, aniž by zapisoval jakékoli soubory.',
     ],
     'exception' => [
-        'missing_credentials' => 'Disk Dropbox nemá přihlašovací údaje. Zadejte je v Nastavení > Dropbox Adapter, nebo přidejte [app_key], [app_secret] a [refresh_token] k disku v config/filesystems.php.',
+        'missing_credentials' => 'Disk Dropbox nemá přihlašovací údaje. Zadejte je v Nastavení > Dropbox Adapter, nebo přidejte [app_key], [app_secret] a [refresh_token] (nebo zastaralý [authorization_token]) k disku v config/filesystems.php.',
         'incomplete_credentials' => 'Disku Dropbox chybí údaje potřebné pro obnovovací token: [:keys]. Doplňte je v Nastavení > Dropbox Adapter nebo v config/filesystems.php.',
         'undecryptable_credentials' => 'Přihlašovací údaje Dropboxu uložené v backendu nelze dešifrovat, pravděpodobně proto, že se změnil APP_KEY. Zadejte je znovu v Nastavení > Dropbox Adapter.',
         'no_access_token' => 'Dropbox pro zadaný obnovovací token nevrátil přístupový token.',

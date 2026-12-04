@@ -49,6 +49,14 @@ describe('ConnectionTester', function () {
             ->and($result['message'])->toContain('Jane Doe');
     });
 
+    it('does not end with a double full stop when the account name ends with one', function () {
+        $result = testerWithResponses([accountResponse('Acme Inc.')])
+            ->test(['authorization_token' => 'valid-token']);
+
+        expect($result['message'])->toEndWith('Acme Inc.')
+            ->not->toContain('..');
+    });
+
     it('falls back to the email when no display name is present', function () {
         $response = new Response(200, [], json_encode(['email' => 'jane@example.com']));
 

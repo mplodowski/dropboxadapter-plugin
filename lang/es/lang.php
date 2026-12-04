@@ -42,7 +42,7 @@ return [
         'test_connection' => 'Comprueba las credenciales con la API de Dropbox sin escribir ningún archivo.',
     ],
     'exception' => [
-        'missing_credentials' => 'El disco de Dropbox no tiene credenciales. Introdúcelas en Ajustes > Dropbox Adapter o añade [app_key], [app_secret] y [refresh_token] al disco en config/filesystems.php.',
+        'missing_credentials' => 'El disco de Dropbox no tiene credenciales. Introdúcelas en Ajustes > Dropbox Adapter o añade [app_key], [app_secret] y [refresh_token] (o un [authorization_token] obsoleto) al disco en config/filesystems.php.',
         'incomplete_credentials' => 'Al disco de Dropbox le faltan datos necesarios para el token de actualización: [:keys]. Complétalos en Ajustes > Dropbox Adapter o en config/filesystems.php.',
         'undecryptable_credentials' => 'No se pueden descifrar las credenciales de Dropbox guardadas en el backend, probablemente porque APP_KEY ha cambiado. Vuelve a introducirlas en Ajustes > Dropbox Adapter.',
         'no_access_token' => 'Dropbox no devolvió un token de acceso para el token de actualización indicado.',

@@ -42,7 +42,7 @@ return [
         'test_connection' => 'Prüft die Zugangsdaten über die Dropbox-API, ohne Dateien zu schreiben.',
     ],
     'exception' => [
-        'missing_credentials' => 'Für den Dropbox-Speicherort sind keine Zugangsdaten hinterlegt. Geben Sie sie unter Einstellungen > Dropbox Adapter ein oder ergänzen Sie [app_key], [app_secret] und [refresh_token] beim Speicherort in config/filesystems.php.',
+        'missing_credentials' => 'Für den Dropbox-Speicherort sind keine Zugangsdaten hinterlegt. Geben Sie sie unter Einstellungen > Dropbox Adapter ein oder ergänzen Sie [app_key], [app_secret] und [refresh_token] (oder ein veraltetes [authorization_token]) beim Speicherort in config/filesystems.php.',
         'incomplete_credentials' => 'Für den Dropbox-Speicherort fehlen Angaben, die für ein Refresh-Token nötig sind: [:keys]. Ergänzen Sie sie unter Einstellungen > Dropbox Adapter oder in config/filesystems.php.',
         'undecryptable_credentials' => 'Die im Backend gespeicherten Dropbox-Zugangsdaten lassen sich nicht entschlüsseln, vermutlich weil sich APP_KEY geändert hat. Geben Sie sie unter Einstellungen > Dropbox Adapter erneut ein.',
         'no_access_token' => 'Dropbox hat für das angegebene Refresh-Token kein Zugriffstoken zurückgegeben.',

@@ -42,7 +42,7 @@ return [
         'test_connection' => 'Controleert de inloggegevens via de Dropbox-API zonder bestanden te schrijven.',
     ],
     'exception' => [
-        'missing_credentials' => 'De Dropbox-schijf heeft geen inloggegevens. Vul ze in bij Instellingen > Dropbox Adapter, of voeg [app_key], [app_secret] en [refresh_token] toe aan de schijf in config/filesystems.php.',
+        'missing_credentials' => 'De Dropbox-schijf heeft geen inloggegevens. Vul ze in bij Instellingen > Dropbox Adapter, of voeg [app_key], [app_secret] en [refresh_token] (of een verouderd [authorization_token]) toe aan de schijf in config/filesystems.php.',
         'incomplete_credentials' => 'De Dropbox-schijf mist gegevens die nodig zijn voor een refreshtoken: [:keys]. Vul ze aan bij Instellingen > Dropbox Adapter of in config/filesystems.php.',
         'undecryptable_credentials' => 'De in de backend opgeslagen Dropbox-inloggegevens kunnen niet worden ontsleuteld, waarschijnlijk omdat APP_KEY is gewijzigd. Vul ze opnieuw in bij Instellingen > Dropbox Adapter.',
         'no_access_token' => 'Dropbox gaf geen toegangstoken terug voor het opgegeven refreshtoken.',

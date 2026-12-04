@@ -43,7 +43,7 @@ class ConnectionTester
         return [
             'success' => true,
             'message' => trans('renatio.dropboxadapter::lang.settings.connection_ok', [
-                'account' => $this->accountName($account),
+                'account' => rtrim($this->accountName($account), '.'),
             ]),
         ];
     }
