@@ -18,6 +18,13 @@ class RefreshTokenProvider implements RefreshableTokenProvider
      */
     protected const TOKEN_TTL = 3 * 3600;
 
+    /**
+     * Without it every disk operation, down to each thumbnail of a backend list, would ask
+     * Dropbox again and could get the app throttled. Short, so a fix in the App Console soon
+     * takes effect.
+     */
+    protected const REJECTION_TTL = 60;
+
     protected ClientInterface $httpClient;
 
     public function __construct(
@@ -36,6 +43,12 @@ class RefreshTokenProvider implements RefreshableTokenProvider
 
         if (is_string($cached) && $cached !== '') {
             return $cached;
+        }
+
+        $rejection = $this->cache()->get($this->rejectionKey());
+
+        if (is_string($rejection) && $rejection !== '') {
+            throw new RuntimeException($rejection);
         }
 
         return $this->fetchToken();
@@ -78,7 +91,15 @@ class RefreshTokenProvider implements RefreshableTokenProvider
                 ],
             ]);
         } catch (ClientException $exception) {
-            throw $this->tokenEndpointFailure($exception) ?? $exception;
+            $failure = $this->tokenEndpointFailure($exception);
+
+            if ($failure === null) {
+                throw $exception;
+            }
+
+            $this->cache()->put($this->rejectionKey(), $failure->getMessage(), self::REJECTION_TTL);
+
+            throw $failure;
         }
 
         $payload = json_decode((string) $response->getBody(), true);
@@ -146,6 +167,14 @@ class RefreshTokenProvider implements RefreshableTokenProvider
     protected function cacheKey(): string
     {
         return 'renatio.dropboxadapter.token.' . sha1($this->appKey . $this->refreshToken);
+    }
+
+    /**
+     * Covers the app secret too, so correcting any of the credentials asks Dropbox again.
+     */
+    protected function rejectionKey(): string
+    {
+        return 'renatio.dropboxadapter.rejected.' . sha1(implode("\0", [$this->appKey, $this->appSecret, $this->refreshToken]));
     }
 
     protected function cache(): CacheRepository

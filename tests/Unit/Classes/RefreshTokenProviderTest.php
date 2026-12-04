@@ -181,6 +181,34 @@ describe('RefreshTokenProvider', function () {
         expect(fn () => $provider->getToken())->toThrow(RuntimeException::class, 'app key and app secret');
     });
 
+    it('remembers a rejected refresh token briefly instead of asking Dropbox on every operation', function () {
+        [$provider, $history] = makeProvider([
+            new Response(400, [], '{"error":"invalid_grant","error_description":"refresh token is invalid or revoked"}'),
+            tokenResponse('unexpected-token'),
+        ]);
+
+        expect(fn () => $provider->getToken())->toThrow(RuntimeException::class, 'invalid_grant')
+            ->and(fn () => $provider->getToken())->toThrow(RuntimeException::class, 'invalid_grant')
+            ->and($history)->toHaveCount(1);
+    });
+
+    it('asks Dropbox again once the credentials change', function () {
+        $cache = new Repository(new ArrayStore);
+
+        [$rejected] = makeProvider([new Response(400, [], '{"error":"invalid_client"}')], $cache);
+        expect(fn () => $rejected->getToken())->toThrow(RuntimeException::class);
+
+        $replaced = new RefreshTokenProvider(
+            'test-app-key',
+            'new-app-secret',
+            'test-refresh-token',
+            new GuzzleClient(['handler' => HandlerStack::create(new MockHandler([tokenResponse('fresh-token')]))]),
+            $cache,
+        );
+
+        expect($replaced->getToken())->toBe('fresh-token');
+    });
+
     it('renews the token on a 401 that carries only an error summary or no body', function (string $body) {
         [$provider] = makeProvider([tokenResponse('stale-token'), tokenResponse('renewed-token')]);
         $provider->getToken();

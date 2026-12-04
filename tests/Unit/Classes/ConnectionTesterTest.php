@@ -121,4 +121,29 @@ describe('ConnectionTester', function () {
         expect($forbidden['message'])->not->toContain('Try again later')
             ->and($unavailable['message'])->toContain('Try again later');
     });
+
+    it('asks Dropbox again on the next test instead of repeating a cached rejection', function () {
+        $handler = new MockHandler([
+            new Response(400, [], '{"error":"invalid_grant","error_description":"refresh token is invalid or revoked"}'),
+            new Response(200, [], json_encode(['access_token' => 'fresh-token', 'expires_in' => 14400], JSON_THROW_ON_ERROR)),
+            accountResponse('Jane Doe'),
+        ]);
+
+        app()->instance(Renatio\DropboxAdapter\Classes\HttpClientFactory::class, new class($handler) extends Renatio\DropboxAdapter\Classes\HttpClientFactory
+        {
+            public function __construct(private MockHandler $handler)
+            {
+            }
+
+            public function forConnectionTest(?callable $handler = null): GuzzleClient
+            {
+                return new GuzzleClient(['handler' => HandlerStack::create($this->handler)]);
+            }
+        });
+
+        $credentials = ['app_key' => 'key', 'app_secret' => 'secret', 'refresh_token' => 'refresh'];
+
+        expect((new ConnectionTester)->test($credentials)['success'])->toBeFalse()
+            ->and((new ConnectionTester)->test($credentials)['success'])->toBeTrue();
+    });
 });
