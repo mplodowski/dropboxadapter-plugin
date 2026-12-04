@@ -1,7 +1,7 @@
 {
     "name": "renatio/dropboxadapter-plugin",
     "type": "october-plugin",
-    "description": "Dropbox filesystem adapter plugin for October CMS.",
+    "description": "Store backups and files on Dropbox, with OAuth2 refresh tokens and a connection test.",
     "homepage": "https://octobercms.com/plugin/renatio-dropboxadapter",
     "keywords": [
         "octobercms-plugin",
@@ -20,16 +20,12 @@
     "require": {
         "october/rain": "^3.0|^4.0",
         "spatie/flysystem-dropbox": "^3.0",
-        "composer/installers": "^1.0|^2.0"
+        "spatie/dropbox-api": "^1.20.1"
     },
     "require-dev": {
-        "laravel/pao": "^1.1",
-        "phpunit/phpunit": "^12.0",
-        "pestphp/pest": "^4.0"
+        "pestphp/pest": "^5.0"
     },
-    "config": {
-        "allow-plugins": {
-            "composer/installers": true
-        }
+    "scripts": {
+        "test": "../../../vendor/bin/pest tests -c phpunit.xml"
     }
 }
