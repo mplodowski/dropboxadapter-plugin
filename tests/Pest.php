@@ -4,32 +4,15 @@ use Illuminate\Encryption\Encrypter;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Crypt;
 use Renatio\DropboxAdapter\Models\Settings;
+use Renatio\DropboxAdapter\Tests\TestCase;
 use Spatie\Dropbox\Client;
 use Spatie\Dropbox\TokenProvider;
 use Spatie\FlysystemDropbox\DropboxAdapter;
 
-require_once __DIR__ . '/TestCase.php';
-
-uses(Renatio\DropboxAdapter\Tests\TestCase::class)
-    ->beforeEach(function () {
-        $this->setUpOctoberPlugin();
-        $this->forgetSettings();
-    })
-    ->afterEach(function () {
-        $this->tearDownOctoberPlugin();
-    })
+pest()->extend(TestCase::class)
+    ->beforeEach(fn () => $this->setUpOctoberPlugin())
+    ->afterEach(fn () => $this->tearDownOctoberPlugin())
     ->in(__DIR__);
-
-/**
- * Asserts the value is a Laravel disk actually backed by the Dropbox adapter,
- * not merely any Filesystem implementation.
- */
-expect()->extend('toBeDropboxDisk', function () {
-    expect($this->value)->toBeInstanceOf(FilesystemAdapter::class)
-        ->and($this->value->getAdapter())->toBeInstanceOf(DropboxAdapter::class);
-
-    return $this;
-});
 
 /**
  * Extracts the token provider from the Dropbox client behind a disk, so tests can

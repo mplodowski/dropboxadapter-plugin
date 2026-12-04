@@ -25,10 +25,15 @@ Filter a single group or test:
 
 ### Unit Tests
 
-- **PluginTest** - Plugin details and service provider registration
+- **PluginTest** - Settings registered in the system category
+- **Classes/ConnectionTesterTest** - Connection check results for valid, rejected and incomplete credentials
+- **Classes/HttpClientFactoryTest** - Timeouts of the disk and connection test HTTP clients
 - **Classes/RefreshTokenProviderTest** - OAuth2 token exchange, caching and renewal against a mocked Dropbox endpoint
-- **Providers/DropboxServiceProviderTest** - Driver registration, credential validation and auth mode selection
+- **Classes/RetryHandlerTest** - Retries of throttled and failed Dropbox requests
+- **Models/SettingsTest** - Credential storage, encryption, validation and undecryptable secrets after an APP_KEY change
+- **Providers/DropboxServiceProviderTest** - Driver registration, credential validation, auth mode selection, settings fallback and temporary URLs
 
 ### Integration Tests
 
-- **PluginRegistrationTest** - Plugin registration within October CMS
+- **PermissionsTest** - Default permission grants per backend role
+- **TestConnectionHandlerTest** - The settings form's Test connection handler

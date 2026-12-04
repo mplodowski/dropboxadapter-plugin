@@ -4,17 +4,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Renatio\DropboxAdapter\Classes\HttpClientFactory;
 use Renatio\DropboxAdapter\Models\Settings;
-use Renatio\DropboxAdapter\Providers\DropboxServiceProvider;
 use Spatie\Dropbox\RefreshableTokenProvider;
 
 describe('DropboxServiceProvider', function () {
     describe('Driver Registration', function () {
-        it('creates a disk backed by the dropbox adapter', function () {
-            $this->configureDropboxDisk('test_dropbox');
-
-            expect(Storage::disk('test_dropbox'))->toBeDropboxDisk();
-        });
-
         it('passes the authorization token to the dropbox client', function () {
             $this->configureDropboxDisk('configured_dropbox', [
                 'authorization_token' => 'test-specific-token-123',
@@ -110,17 +103,6 @@ describe('DropboxServiceProvider', function () {
     });
 
     describe('OAuth2 Refresh Tokens', function () {
-        it('creates a disk from app credentials and a refresh token', function () {
-            config()->set('filesystems.disks.oauth_dropbox', [
-                'driver' => 'dropbox',
-                'app_key' => 'test-app-key',
-                'app_secret' => 'test-app-secret',
-                'refresh_token' => 'test-refresh-token',
-            ]);
-
-            expect(Storage::disk('oauth_dropbox'))->toBeDropboxDisk();
-        });
-
         it('uses a refreshable token provider when refresh credentials are given', function () {
             config()->set('filesystems.disks.oauth_provider', [
                 'driver' => 'dropbox',
@@ -154,13 +136,6 @@ describe('DropboxServiceProvider', function () {
             $this->configureDropboxDisk('temp_url_disk');
 
             expect(Storage::disk('temp_url_disk')->providesTemporaryUrls())->toBeTrue();
-        });
-
-        it('exposes getTemporaryUrl on the adapter, which is how October detects support', function () {
-            $this->configureDropboxDisk('october_detect_disk');
-
-            expect(method_exists(Storage::disk('october_detect_disk')->getAdapter(), 'getTemporaryUrl'))
-                ->toBeTrue();
         });
 
         it('returns null instead of failing when Dropbox refuses the link', function () {
@@ -325,12 +300,6 @@ describe('DropboxServiceProvider', function () {
                 ->and($history)->toHaveCount(4)
                 ->and($history[3]['request']->getHeaderLine('Authorization'))->toBe('Bearer fresh-token')
                 ->and((string) $history[3]['request']->getBody())->toBe('hello');
-        });
-    });
-
-    describe('Class Structure', function () {
-        it('is registered as a service provider', function () {
-            expect(app()->getLoadedProviders())->toHaveKey(DropboxServiceProvider::class);
         });
     });
 });

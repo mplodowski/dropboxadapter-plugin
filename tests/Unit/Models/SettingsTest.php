@@ -1,5 +1,7 @@
 <?php
 
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use October\Rain\Exception\ValidationException;
 use Renatio\DropboxAdapter\Models\Settings;
 
@@ -101,7 +103,9 @@ describe('Settings', function () {
 
         expect($credentials['app_secret'])->toBe('plain-secret')
             ->and($credentials['refresh_token'])->toBe('plain-refresh')
-            ->and($stored)->not->toContain('plain-secret');
+            ->and($stored)->not->toContain('plain-secret')
+            ->and($stored)->not->toContain('plain-refresh')
+            ->and($stored)->toContain('stored-key');
     });
 
     it('returns nothing when unconfigured', function () {
@@ -121,23 +125,6 @@ describe('Settings', function () {
         $settings->app_key = 'stored-key';
 
         expect(fn () => $settings->save())->toThrow(ValidationException::class);
-    });
-
-    it('encrypts secrets at rest', function () {
-        Settings::set([
-            'auth_mode' => 'refresh_token',
-            'app_key' => 'stored-key',
-            'app_secret' => 'super-secret',
-            'refresh_token' => 'super-refresh',
-        ]);
-
-        $stored = DB::table('system_settings')
-            ->where('item', 'renatio_dropboxadapter_settings')
-            ->value('value');
-
-        expect($stored)->not->toContain('super-secret')
-            ->and($stored)->not->toContain('super-refresh')
-            ->and($stored)->toContain('stored-key');
     });
 
     it('keeps secrets it cannot decrypt when the form is saved without new values', function () {
