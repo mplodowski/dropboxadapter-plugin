@@ -192,6 +192,36 @@ describe('DropboxServiceProvider', function () {
                 ->and($reported[0])->toBeInstanceOf(GuzzleHttp\Exception\ClientException::class);
         });
 
+        it('reports a malformed token, which Dropbox answers with a 400', function () {
+            $this->configureDropboxDisk('temp_bad_token_disk');
+            $disk = Storage::disk('temp_bad_token_disk');
+
+            mockDropboxHttp($disk, [new GuzzleHttp\Psr7\Response(400, [], 'Error in call to API function "files/get_temporary_link": Invalid authorization value in HTTP header')]);
+            $reported = reportedExceptions();
+
+            /** @var TemporaryUrlAdapter $adapter */
+            $adapter = $disk->getAdapter();
+
+            expect($adapter->getTemporaryUrl('backup.zip'))->toBeNull()
+                ->and($reported)->toHaveCount(1);
+        });
+
+        it('reports a failing link once, not for every file of a list', function () {
+            $this->configureDropboxDisk('temp_list_disk');
+            $disk = Storage::disk('temp_list_disk');
+
+            mockDropboxHttp($disk, array_fill(0, 3, new GuzzleHttp\Psr7\Response(401, [], '{"error_summary":"invalid_access_token/"}')));
+            $reported = reportedExceptions();
+
+            /** @var TemporaryUrlAdapter $adapter */
+            $adapter = $disk->getAdapter();
+
+            $adapter->getTemporaryUrl('one.zip');
+            $adapter->getTemporaryUrl('two.zip');
+
+            expect($reported)->toHaveCount(1);
+        });
+
         it('asks Dropbox for a temporary link', function () {
             $this->configureDropboxDisk('temp_link_disk');
             $disk = Storage::disk('temp_link_disk');
