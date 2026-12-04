@@ -64,7 +64,7 @@ class RefreshTokenProvider implements RefreshableTokenProvider
         $body = json_decode((string) $response->getBody(), true);
         $tag = $body['error']['.tag'] ?? strtok((string) ($body['error_summary'] ?? ''), '/');
 
-        if (! in_array($tag, ['expired_access_token', 'invalid_access_token'], true)) {
+        if (is_string($tag) && $tag !== '' && ! in_array($tag, ['expired_access_token', 'invalid_access_token'], true)) {
             return false;
         }
 
@@ -86,7 +86,7 @@ class RefreshTokenProvider implements RefreshableTokenProvider
                 ],
             ]);
         } catch (ClientException $exception) {
-            throw $this->tokenEndpointFailure($exception);
+            throw $this->tokenEndpointFailure($exception) ?? $exception;
         }
 
         $payload = json_decode((string) $response->getBody(), true);
@@ -103,21 +103,30 @@ class RefreshTokenProvider implements RefreshableTokenProvider
     }
 
     /**
-     * The Dropbox client would hand this exception to its API error parser, which expects
-     * an error_summary that OAuth error responses do not have.
+     * The Dropbox client would hand an OAuth rejection to its API error parser, which expects
+     * an error_summary that OAuth error responses do not have. Anything else, such as a 429,
+     * stays an HTTP error.
      */
-    protected function tokenEndpointFailure(ClientException $exception): RuntimeException
+    protected function tokenEndpointFailure(ClientException $exception): ?RuntimeException
     {
-        $response = $exception->getResponse();
-        $body = json_decode((string) $response->getBody(), true);
+        $body = json_decode((string) $exception->getResponse()->getBody(), true);
+        $error = $body['error'] ?? null;
 
-        $reason = implode(': ', array_filter([
-            is_string($body['error'] ?? null) ? $body['error'] : null,
-            is_string($body['error_description'] ?? null) ? $body['error_description'] : null,
-        ])) ?: 'HTTP ' . $response->getStatusCode();
+        if (! is_string($error) || $error === '') {
+            return null;
+        }
+
+        $description = $body['error_description'] ?? null;
+        $reason = is_string($description) && $description !== '' ? "{$error}: {$description}" : $error;
+
+        $key = match ($error) {
+            'invalid_grant' => 'refresh_token_rejected',
+            'invalid_client' => 'app_credentials_rejected',
+            default => 'token_request_rejected',
+        };
 
         return new RuntimeException(
-            trans('renatio.dropboxadapter::lang.exception.refresh_token_rejected', ['reason' => $reason]),
+            trans("renatio.dropboxadapter::lang.exception.{$key}", ['reason' => $reason]),
             previous: $exception,
         );
     }

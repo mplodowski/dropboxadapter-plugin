@@ -165,4 +165,35 @@ describe('RefreshTokenProvider', function () {
             ->and($provider->getToken())->toBe('valid-token')
             ->and($history)->toHaveCount(1);
     });
+
+    it('reports a throttled token endpoint as an HTTP error, not as a rejected refresh token', function () {
+        [$provider] = makeProvider(array_fill(0, 4, new Response(429, [], '{"error_summary":"too_many_requests/"}')));
+
+        expect(fn () => $provider->getToken())->toThrow(ClientException::class);
+    });
+
+    it('points at the app key and secret when Dropbox rejects the client', function () {
+        [$provider] = makeProvider([
+            new Response(400, [], '{"error":"invalid_client","error_description":"Invalid client_id or client_secret"}'),
+        ]);
+
+        expect(fn () => $provider->getToken())->toThrow(RuntimeException::class, 'app key and app secret');
+    });
+
+    it('renews the token on a 401 that carries only an error summary or no body', function (string $body) {
+        [$provider] = makeProvider([tokenResponse('stale-token'), tokenResponse('renewed-token')]);
+        $provider->getToken();
+
+        $exception = new ClientException(
+            'Unauthorized',
+            new Request('POST', 'https://content.dropboxapi.com/2/files/upload'),
+            new Response(401, [], $body),
+        );
+
+        expect($provider->refresh($exception))->toBeTrue()
+            ->and($provider->getToken())->toBe('renewed-token');
+    })->with([
+        'error summary only' => ['{"error_summary":"expired_access_token/"}'],
+        'empty body' => [''],
+    ]);
 });

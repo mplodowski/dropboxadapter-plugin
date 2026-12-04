@@ -36,6 +36,8 @@ class ConnectionTester
 
             return $this->failure($this->describeHttpFailure($e));
         } catch (Throwable $e) {
+            Log::warning($e);
+
             return $this->failure($e->getMessage());
         }
 

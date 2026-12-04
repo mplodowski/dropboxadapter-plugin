@@ -48,5 +48,7 @@ return [
         'undecryptable_credentials' => 'The Dropbox credentials saved in the backend cannot be decrypted, probably because APP_KEY has changed. Enter them again in Settings > Dropbox Adapter.',
         'no_access_token' => 'Dropbox did not return an access token for the given refresh token.',
         'refresh_token_rejected' => 'Dropbox rejected the refresh token (:reason). Generate a new refresh token and save it again.',
+        'app_credentials_rejected' => 'Dropbox rejected the app credentials (:reason). Check the app key and app secret.',
+        'token_request_rejected' => 'Dropbox refused to issue an access token (:reason).',
     ],
 ];
