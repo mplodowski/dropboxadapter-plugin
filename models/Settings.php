@@ -221,6 +221,17 @@ class Settings extends SettingModel
         return true;
     }
 
+    public function forgetCredentials(): void
+    {
+        $this->auth_mode = self::MODE_REFRESH_TOKEN;
+
+        foreach (static::CREDENTIAL_KEYS as $key) {
+            $this->attributes[$key] = null;
+        }
+
+        $this->save();
+    }
+
     public static function rootFolder(): string
     {
         $root = static::instance()->root;

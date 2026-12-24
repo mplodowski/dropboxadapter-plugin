@@ -8,6 +8,18 @@
         <?= e(trans('renatio.dropboxadapter::lang.settings.test_connection')) ?>
     </button>
 
+    <?php if ($formModel->hasCredentials()): ?>
+        <button
+            type="button"
+            class="btn btn-default"
+            data-request="onDisconnectDropbox"
+            data-request-confirm="<?= e(trans('renatio.dropboxadapter::lang.settings.disconnect_confirm')) ?>"
+            data-attach-loading>
+            <i class="icon-unlink"></i>
+            <?= e(trans('renatio.dropboxadapter::lang.settings.disconnect')) ?>
+        </button>
+    <?php endif ?>
+
     <div id="dropboxConnectionResult" class="mt-2" role="status" aria-live="polite"></div>
 
     <p class="form-text"><?= e(trans('renatio.dropboxadapter::lang.comment.test_connection')) ?></p>

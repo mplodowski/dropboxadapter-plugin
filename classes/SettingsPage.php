@@ -3,7 +3,10 @@
 namespace Renatio\DropboxAdapter\Classes;
 
 use Backend\Widgets\Form;
+use Illuminate\Http\RedirectResponse;
+use October\Rain\Support\Facades\Flash;
 use Renatio\DropboxAdapter\Models\Settings;
+use Throwable;
 
 class SettingsPage
 {
@@ -15,9 +18,11 @@ class SettingsPage
     {
         $controller = $this->form->getController();
 
-        $controller->addJs('/plugins/renatio/dropboxadapter/assets/js/connection-test.js?v=1');
+        $controller->addJs('/plugins/renatio/dropboxadapter/assets/js/settings-page.js?v=1');
 
         $controller->addDynamicMethod('onTestDropboxConnection', fn () => $this->onTestDropboxConnection());
+        $controller->addDynamicMethod('onConnectDropbox', fn () => $this->onConnectDropbox());
+        $controller->addDynamicMethod('onDisconnectDropbox', fn () => $this->onDisconnectDropbox());
     }
 
     /**
@@ -37,6 +42,79 @@ class SettingsPage
             : ['success' => false, 'message' => $failure];
 
         return ['#dropboxConnectionResult' => $this->resultHtml($result)];
+    }
+
+    /**
+     * @return array<string, string>|RedirectResponse
+     */
+    protected function onConnectDropbox(): array|RedirectResponse
+    {
+        $code = trim((string) post('dropbox_code'));
+
+        if ($code === '') {
+            return $this->connectFailure(trans('renatio.dropboxadapter::lang.settings.code_required'));
+        }
+
+        $data = ['auth_mode' => Settings::MODE_REFRESH_TOKEN, 'refresh_token' => $code] + $this->form->getSaveData();
+        $credentials = Settings::credentialsFrom($data);
+        $failure = $this->failureMessage($credentials, Settings::MODE_REFRESH_TOKEN);
+
+        if ($failure !== null) {
+            return $this->connectFailure($failure);
+        }
+
+        try {
+            $credentials['refresh_token'] = app(AuthorizationCodeExchanger::class)
+                ->exchange($credentials['app_key'], $credentials['app_secret'], $code);
+        } catch (Throwable $e) {
+            return $this->connectFailure((new FailureDescriber)->describe($e));
+        }
+
+        foreach ($credentials + $data as $key => $value) {
+            $this->settings->{$key} = $value;
+        }
+
+        $this->settings->save();
+
+        $result = app(ConnectionTester::class)->test($credentials + $this->folder($data));
+
+        if ($result['success']) {
+            Flash::success(trans('renatio.dropboxadapter::lang.settings.connected', ['message' => $result['message']]));
+        } else {
+            Flash::warning(trans('renatio.dropboxadapter::lang.settings.connected_with_error', ['message' => $result['message']]));
+        }
+
+        return redirect()->refresh();
+    }
+
+    /**
+     * @return array<string, string>|RedirectResponse
+     */
+    protected function onDisconnectDropbox(): array|RedirectResponse
+    {
+        try {
+            app(DropboxClientFactory::class)->forConnectionTest(Settings::credentials())->revokeToken();
+        } catch (Throwable $e) {
+            $message = trans('renatio.dropboxadapter::lang.settings.disconnect_failed', [
+                'message' => (new FailureDescriber)->describe($e),
+            ]);
+
+            return ['#dropboxConnectionResult' => $this->resultHtml(['success' => false, 'message' => $message])];
+        }
+
+        $this->settings->forgetCredentials();
+
+        Flash::success(trans('renatio.dropboxadapter::lang.settings.disconnected'));
+
+        return redirect()->refresh();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function connectFailure(string $message): array
+    {
+        return ['#dropboxConnectResult' => $this->resultHtml(['success' => false, 'message' => $message])];
     }
 
     /**

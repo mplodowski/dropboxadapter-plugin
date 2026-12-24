@@ -71,3 +71,27 @@ function useAnotherAppKey(): void
     Crypt::clearResolvedInstance('encrypter');
     Settings::clearInternalCache();
 }
+
+/**
+ * Calls a handler of the settings page the way a posted form does.
+ *
+ * @param  array<string, mixed>  $input
+ * @param  array<string, string>  $post
+ */
+function callSettingsHandler(string $handler, array $input, array $post = []): mixed
+{
+    request()->setMethod('POST');
+    request()->request->replace(['Settings' => $input] + $post);
+
+    Settings::clearInternalCache();
+    $model = Settings::instance();
+    $controller = new Backend\Classes\Controller;
+
+    (new Backend\Widgets\Form($controller, [
+        'model' => $model,
+        'arrayName' => 'Settings',
+        'fields' => $model->getFieldConfig()->fields,
+    ]))->bindToController();
+
+    return $controller->{$handler}();
+}

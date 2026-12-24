@@ -33,6 +33,14 @@ fields:
             field: auth_mode
             condition: value[refresh_token]
 
+    _connect:
+        type: partial
+        path: $/renatio/dropboxadapter/models/settings/_connect.htm
+        trigger:
+            action: show
+            field: auth_mode
+            condition: value[refresh_token]
+
     refresh_token:
         label: renatio.dropboxadapter::lang.field.refresh_token
         type: sensitive

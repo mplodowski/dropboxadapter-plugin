@@ -1,0 +1,25 @@
+<div class="form-group">
+    <label class="form-label" for="dropboxCode"><?= e(trans('renatio.dropboxadapter::lang.settings.connect')) ?></label>
+
+    <div class="input-group">
+        <button type="button" class="btn btn-default" data-dropbox-authorize <?= $formModel->app_key ? '' : 'disabled' ?>>
+            <i class="icon-external-link"></i>
+            <?= e(trans('renatio.dropboxadapter::lang.settings.open_dropbox')) ?>
+        </button>
+        <input
+            type="text"
+            id="dropboxCode"
+            name="dropbox_code"
+            class="form-control"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="<?= e(trans('renatio.dropboxadapter::lang.settings.access_code')) ?>">
+        <button type="button" class="btn btn-default" data-request="onConnectDropbox" data-attach-loading>
+            <?= e(trans('renatio.dropboxadapter::lang.settings.save_code')) ?>
+        </button>
+    </div>
+
+    <div id="dropboxConnectResult" class="mt-2" role="status" aria-live="polite"></div>
+
+    <p class="form-text"><?= e(trans('renatio.dropboxadapter::lang.comment.connect')) ?></p>
+</div>
