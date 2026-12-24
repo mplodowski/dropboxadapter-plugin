@@ -2,7 +2,9 @@
 
 namespace Renatio\DropboxAdapter\Classes;
 
+use GuzzleHttp\Client as GuzzleClient;
 use Spatie\Dropbox\Client;
+use Spatie\Dropbox\TokenProvider;
 
 class DropboxClientFactory
 {
@@ -13,7 +15,7 @@ class DropboxClientFactory
     {
         $httpClient = app(HttpClientFactory::class)->forDisk();
 
-        return new Client((new TokenProviderFactory)->make($config, $httpClient), $httpClient);
+        return $this->client((new TokenProviderFactory)->make($config, $httpClient), $httpClient, $config);
     }
 
     /**
@@ -28,6 +30,25 @@ class DropboxClientFactory
             $tokenProvider->forgetCachedState();
         }
 
-        return new Client($tokenProvider, $httpClient);
+        return $this->client($tokenProvider, $httpClient, $config);
+    }
+
+    /**
+     * @param  array<string, mixed>  $config
+     */
+    protected function client(
+        #[\SensitiveParameter]
+        TokenProvider|string $tokenProvider,
+        GuzzleClient $httpClient,
+        #[\SensitiveParameter]
+        array $config,
+    ): Client {
+        $client = new Client($tokenProvider, $httpClient, teamMemberId: $config['team_member_id'] ?? null);
+
+        if (! empty($config['namespace_id'])) {
+            $client->setNamespaceId((string) $config['namespace_id']);
+        }
+
+        return $client;
     }
 }

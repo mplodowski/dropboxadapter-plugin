@@ -72,6 +72,21 @@ describe('DropboxServiceProvider', function () {
         });
     });
 
+    describe('Dropbox Business', function () {
+        it('works in the configured team folder on behalf of the configured member', function () {
+            $this->configureDropboxDisk('team_disk', ['namespace_id' => 1234567890, 'team_member_id' => 'dbmid:member']);
+            $disk = Storage::disk('team_disk');
+
+            $history = mockDropboxHttp($disk, [new GuzzleHttp\Psr7\Response(200, [], '{"name":"file.zip"}')]);
+
+            $disk->put('file.zip', 'content');
+
+            expect(json_decode($history[0]['request']->getHeaderLine('Dropbox-API-Path-Root'), true))
+                ->toBe(['.tag' => 'namespace_id', 'namespace_id' => '1234567890'])
+                ->and($history[0]['request']->getHeaderLine('Dropbox-API-Select-User'))->toBe('dbmid:member');
+        });
+    });
+
     describe('Unsupported Operations', function () {
         it('reports files as private, since Dropbox has no visibility', function () {
             $this->configureDropboxDisk('visibility_disk');
