@@ -49,10 +49,17 @@ return [
         'root' => 'Folder, w którym dysk „dropbox” z tych ustawień zapisuje pliki. Puste pole oznacza folder główny. Dyski z config/filesystems.php używają własnej opcji root.',
         'test_connection' => 'Sprawdza dane dostępowe w API Dropboxa bez zapisywania żadnych plików.',
     ],
+    'command' => [
+        'unknown_disk' => 'Nie ma dysku [:disk] ze sterownikiem dropbox.',
+        'source_config' => 'Dysk [:disk] używa danych dostępowych z config/filesystems.php.',
+        'source_settings' => 'Dysk [:disk] używa danych dostępowych z ustawień w panelu.',
+    ],
     'exception' => [
         'missing_credentials' => 'Dysk Dropbox nie ma danych dostępowych. Wprowadź je w sekcji Ustawienia > Dropbox Adapter albo dodaj [app_key], [app_secret] i [refresh_token] (lub przestarzały [authorization_token]) do konfiguracji dysku w config/filesystems.php.',
         'incomplete_credentials' => 'W konfiguracji dysku Dropbox brakuje danych potrzebnych do tokenu odświeżania: [:keys]. Uzupełnij je w sekcji Ustawienia > Dropbox Adapter lub w config/filesystems.php.',
         'undecryptable_credentials' => 'Nie można odszyfrować danych dostępowych Dropboxa zapisanych w panelu, prawdopodobnie dlatego, że zmienił się APP_KEY. Wprowadź je ponownie w sekcji Ustawienia > Dropbox Adapter.',
+        'malformed_token' => 'Token dostępu w [authorization_token] zawiera spację, znak nowej linii albo inny niedozwolony znak. Skopiuj go ponownie.',
+        'unusable_folder' => 'Dropbox nie może użyć folderu „:folder” (:reason). Sprawdź jego ścieżkę.',
         'no_access_token' => 'Dropbox nie zwrócił tokenu dostępu dla podanego tokenu odświeżania.',
         'refresh_token_rejected' => 'Dropbox odrzucił token odświeżania (:reason). Wygeneruj nowy token odświeżania i zapisz go ponownie.',
         'app_credentials_rejected' => 'Dropbox odrzucił dane dostępowe aplikacji (:reason). Sprawdź klucz i sekret aplikacji.',

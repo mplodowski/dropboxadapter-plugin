@@ -11,6 +11,7 @@ parameters:
 
     paths:
         - classes
+        - console
         - models
         - providers
         - Plugin.php

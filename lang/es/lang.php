@@ -49,10 +49,17 @@ return [
         'root' => 'La carpeta donde el disco «dropbox» de estos ajustes guarda los archivos. Déjala vacía para usar el nivel superior. Los discos de config/filesystems.php usan su propia opción root.',
         'test_connection' => 'Comprueba las credenciales con la API de Dropbox sin escribir ningún archivo.',
     ],
+    'command' => [
+        'unknown_disk' => 'No hay ningún disco [:disk] con el controlador dropbox.',
+        'source_config' => 'El disco [:disk] usa las credenciales de config/filesystems.php.',
+        'source_settings' => 'El disco [:disk] usa las credenciales de los ajustes del backend.',
+    ],
     'exception' => [
         'missing_credentials' => 'El disco de Dropbox no tiene credenciales. Introdúcelas en Ajustes > Dropbox Adapter o añade [app_key], [app_secret] y [refresh_token] (o un [authorization_token] obsoleto) al disco en config/filesystems.php.',
         'incomplete_credentials' => 'Al disco de Dropbox le faltan datos necesarios para el token de actualización: [:keys]. Complétalos en Ajustes > Dropbox Adapter o en config/filesystems.php.',
         'undecryptable_credentials' => 'No se pueden descifrar las credenciales de Dropbox guardadas en el backend, probablemente porque APP_KEY ha cambiado. Vuelve a introducirlas en Ajustes > Dropbox Adapter.',
+        'malformed_token' => 'El token de acceso de [authorization_token] contiene un espacio, un salto de línea u otro carácter no válido. Cópialo de nuevo.',
+        'unusable_folder' => 'Dropbox no puede usar la carpeta «:folder» (:reason). Comprueba su ruta.',
         'no_access_token' => 'Dropbox no devolvió un token de acceso para el token de actualización indicado.',
         'refresh_token_rejected' => 'Dropbox rechazó el token de actualización (:reason). Genera un nuevo token de actualización y vuelve a guardarlo.',
         'app_credentials_rejected' => 'Dropbox rechazó las credenciales de la app (:reason). Comprueba la clave y el secreto de la app.',

@@ -7,6 +7,7 @@ use GuzzleHttp\Exception\RequestException;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use Renatio\DropboxAdapter\Models\Settings;
+use RuntimeException;
 use Spatie\Dropbox\Client;
 use Spatie\Dropbox\Exceptions\BadRequest;
 use Throwable;
@@ -29,7 +30,7 @@ class ConnectionTester
         try {
             $client = $this->client($config);
             $account = $client->getAccountInfo();
-            $this->probePermissions($client);
+            $this->probePermissions($client, $config['root'] ?? '');
         } catch (InvalidArgumentException $e) {
             return $this->failure($e->getMessage());
         } catch (BadRequest $e) {
@@ -95,9 +96,9 @@ class ConnectionTester
      * files.content.write without ever becoming a file. A link needs files.content.read,
      * which Dropbox checks before it looks for the file.
      */
-    protected function probePermissions(Client $client): void
+    protected function probePermissions(Client $client, string $root): void
     {
-        $client->rpcEndpointRequest('files/list_folder/get_latest_cursor', ['path' => '']);
+        $this->probeFolder($client, trim($root, '/ '));
 
         $client->uploadSessionStart('', true);
 
@@ -106,6 +107,25 @@ class ConnectionTester
         } catch (BadRequest $e) {
             if ($e->dropboxCode !== 'path') {
                 throw $e;
+            }
+        }
+    }
+
+    /**
+     * A missing folder is fine, because the first upload creates it.
+     */
+    protected function probeFolder(Client $client, string $folder): void
+    {
+        $path = $folder === '' ? '' : "/{$folder}";
+
+        try {
+            $client->rpcEndpointRequest('files/list_folder/get_latest_cursor', ['path' => $path]);
+        } catch (BadRequest $e) {
+            if (! str_starts_with($e->getMessage(), 'path/not_found')) {
+                throw new RuntimeException(trans('renatio.dropboxadapter::lang.exception.unusable_folder', [
+                    'folder' => $path,
+                    'reason' => rtrim($e->getMessage(), '/.') ?: 'HTTP ' . $e->response->getStatusCode(),
+                ]));
             }
         }
     }

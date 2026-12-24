@@ -26,7 +26,7 @@ class TokenProviderFactory
         $authorizationToken = $this->stringOrNull($config, 'authorization_token');
 
         if ($authorizationToken !== null) {
-            return $authorizationToken;
+            return $this->validToken($authorizationToken);
         }
 
         if (array_filter($refreshCredentials) !== []) {
@@ -59,6 +59,20 @@ class TokenProviderFactory
             $credentials['refresh_token'],
             $httpClient,
         );
+    }
+
+    /**
+     * Guzzle refuses such a header value with an exception that quotes the whole token.
+     */
+    protected function validToken(#[\SensitiveParameter] string $token): string
+    {
+        if (preg_match('/[^\x21-\x7E]/', $token)) {
+            throw new InvalidArgumentException(
+                trans('renatio.dropboxadapter::lang.exception.malformed_token'),
+            );
+        }
+
+        return $token;
     }
 
     /**

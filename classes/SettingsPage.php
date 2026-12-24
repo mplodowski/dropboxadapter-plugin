@@ -33,16 +33,25 @@ class SettingsPage
         $failure = $this->failureMessage($credentials, $authMode);
 
         $result = $failure === null
-            ? app(ConnectionTester::class)->test($credentials)
+            ? app(ConnectionTester::class)->test($credentials + $this->folder($data))
             : ['success' => false, 'message' => $failure];
 
         return ['#dropboxConnectionResult' => $this->resultHtml($result)];
     }
 
     /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, string>
+     */
+    protected function folder(array $data): array
+    {
+        return array_filter(['root' => $data['root'] ?? '']);
+    }
+
+    /**
      * @param  array<string, string>  $credentials
      */
-    protected function failureMessage(array $credentials, mixed $authMode): ?string
+    protected function failureMessage(#[\SensitiveParameter] array $credentials, mixed $authMode): ?string
     {
         if ($this->settings->lacksDecryptableSecret($credentials, $authMode)) {
             return trans('renatio.dropboxadapter::lang.settings.undecryptable_notice');

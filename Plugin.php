@@ -6,6 +6,7 @@ use Backend\Models\UserRole;
 use Backend\Widgets\Form;
 use Illuminate\Support\Facades\Event;
 use Renatio\DropboxAdapter\Classes\SettingsPage;
+use Renatio\DropboxAdapter\Console\TestConnection;
 use Renatio\DropboxAdapter\Models\Settings;
 use Renatio\DropboxAdapter\Providers\DropboxServiceProvider;
 use System\Classes\PluginBase;
@@ -30,6 +31,8 @@ class Plugin extends PluginBase
     public function register(): void
     {
         $this->app->register(DropboxServiceProvider::class);
+
+        $this->registerConsoleCommand('dropbox.test', TestConnection::class);
     }
 
     public function boot(): void

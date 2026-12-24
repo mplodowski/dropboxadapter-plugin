@@ -49,10 +49,17 @@ return [
         'root' => 'Le dossier où le disque « dropbox » de ces paramètres enregistre les fichiers. Laissez vide pour le niveau supérieur. Les disques de config/filesystems.php utilisent leur propre option root.',
         'test_connection' => 'Vérifie les identifiants auprès de l\'API Dropbox sans écrire aucun fichier.',
     ],
+    'command' => [
+        'unknown_disk' => 'Il n\'existe aucun disque [:disk] avec le pilote dropbox.',
+        'source_config' => 'Le disque [:disk] utilise les identifiants de config/filesystems.php.',
+        'source_settings' => 'Le disque [:disk] utilise les identifiants des paramètres du backend.',
+    ],
     'exception' => [
         'missing_credentials' => 'Le disque Dropbox n\'a pas d\'identifiants. Saisissez-les dans Paramètres > Dropbox Adapter, ou ajoutez [app_key], [app_secret] et [refresh_token] (ou, avec l\'ancienne méthode, [authorization_token]) au disque dans config/filesystems.php.',
         'incomplete_credentials' => 'Il manque au disque Dropbox des données nécessaires au jeton d\'actualisation : [:keys]. Complétez-les dans Paramètres > Dropbox Adapter ou dans config/filesystems.php.',
         'undecryptable_credentials' => 'Les identifiants Dropbox enregistrés dans le backend ne peuvent pas être déchiffrés, probablement parce que APP_KEY a changé. Saisissez-les à nouveau dans Paramètres > Dropbox Adapter.',
+        'malformed_token' => 'Le jeton d\'accès dans [authorization_token] contient une espace, un saut de ligne ou un autre caractère non valide. Copiez-le à nouveau.',
+        'unusable_folder' => 'Dropbox ne peut pas utiliser le dossier « :folder » (:reason). Vérifiez son chemin.',
         'no_access_token' => 'Dropbox n\'a pas renvoyé de jeton d\'accès pour le jeton d\'actualisation fourni.',
         'refresh_token_rejected' => 'Dropbox a refusé le jeton d\'actualisation (:reason). Générez un nouveau jeton d\'actualisation et enregistrez-le à nouveau.',
         'app_credentials_rejected' => 'Dropbox a refusé les identifiants de l\'application (:reason). Vérifiez la clé et le secret de l\'application.',

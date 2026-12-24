@@ -49,10 +49,17 @@ return [
         'root' => 'Složka, do které disk „dropbox“ z tohoto nastavení ukládá soubory. Prázdné pole znamená kořenovou složku. Disky z config/filesystems.php používají vlastní volbu root.',
         'test_connection' => 'Ověří přihlašovací údaje přes API Dropboxu, aniž by zapisoval jakékoli soubory.',
     ],
+    'command' => [
+        'unknown_disk' => 'V konfiguraci není disk [:disk] s ovladačem dropbox.',
+        'source_config' => 'Disk [:disk] používá přihlašovací údaje z config/filesystems.php.',
+        'source_settings' => 'Disk [:disk] používá přihlašovací údaje z nastavení v backendu.',
+    ],
     'exception' => [
         'missing_credentials' => 'Disk Dropbox nemá přihlašovací údaje. Zadejte je v Nastavení > Dropbox Adapter, nebo přidejte [app_key], [app_secret] a [refresh_token] (nebo zastaralý [authorization_token]) k disku v config/filesystems.php.',
         'incomplete_credentials' => 'Disku Dropbox chybí údaje potřebné pro obnovovací token: [:keys]. Doplňte je v Nastavení > Dropbox Adapter nebo v config/filesystems.php.',
         'undecryptable_credentials' => 'Přihlašovací údaje Dropboxu uložené v backendu nelze dešifrovat, pravděpodobně proto, že se změnil APP_KEY. Zadejte je znovu v Nastavení > Dropbox Adapter.',
+        'malformed_token' => 'Přístupový token v [authorization_token] obsahuje mezeru, konec řádku nebo jiný neplatný znak. Zkopírujte ho znovu.',
+        'unusable_folder' => 'Dropbox nemůže použít složku „:folder“ (:reason). Zkontrolujte její cestu.',
         'no_access_token' => 'Dropbox pro zadaný obnovovací token nevrátil přístupový token.',
         'refresh_token_rejected' => 'Dropbox odmítl obnovovací token (:reason). Vygenerujte nový obnovovací token a znovu jej uložte.',
         'app_credentials_rejected' => 'Dropbox odmítl přihlašovací údaje aplikace (:reason). Zkontrolujte klíč a tajný klíč aplikace.',
