@@ -111,8 +111,8 @@ class ConnectionTester
     }
 
     /**
-     * A team member's usage counts against the team's space, unless the team gave them
-     * a quota that actually stops uploads; an alert_only quota only notifies.
+     * A team member's usage counts against the team's space, and also against their own
+     * quota if it actually stops uploads; an alert_only quota only notifies.
      *
      * @return array{int, int}|null
      */
@@ -128,19 +128,29 @@ class ConnectionTester
 
         $allocation = $usage['allocation'] ?? [];
         $used = $usage['used'] ?? null;
-        $allocated = $allocation['allocated'] ?? null;
 
-        if (($allocation['.tag'] ?? null) === 'team') {
-            $memberQuota = $allocation['user_within_team_space_allocated'] ?? 0;
-            $limitType = $allocation['user_within_team_space_limit_type']['.tag'] ?? null;
-
-            if (is_int($memberQuota) && $memberQuota > 0 && $limitType === 'stop_sync') {
-                $allocated = $memberQuota;
-            } else {
-                $used = $allocation['used'] ?? null;
-            }
+        if (($allocation['.tag'] ?? null) !== 'team') {
+            return $this->usagePair($used, $allocation['allocated'] ?? null);
         }
 
+        $team = $this->usagePair($allocation['used'] ?? null, $allocation['allocated'] ?? null);
+        $limitType = $allocation['user_within_team_space_limit_type']['.tag'] ?? null;
+        $member = $limitType === 'stop_sync'
+            ? $this->usagePair($used, $allocation['user_within_team_space_allocated'] ?? null)
+            : null;
+
+        if ($team === null || $member === null) {
+            return $member ?? $team;
+        }
+
+        return $member[0] / $member[1] >= $team[0] / $team[1] ? $member : $team;
+    }
+
+    /**
+     * @return array{int, int}|null
+     */
+    protected function usagePair(mixed $used, mixed $allocated): ?array
+    {
         return is_int($used) && is_int($allocated) && $allocated > 0 ? [$used, $allocated] : null;
     }
 

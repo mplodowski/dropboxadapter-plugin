@@ -238,6 +238,27 @@ describe('ConnectionTester', function () {
         expect($result['warnings'] ?? [])->toBeEmpty();
     });
 
+    it('measures a team member against the fuller of their own quota and the team space', function (int $memberUsed, int $teamUsed, string $expected) {
+        $usage = new Response(200, [], json_encode([
+            'used' => $memberUsed,
+            'allocation' => [
+                '.tag' => 'team',
+                'used' => $teamUsed,
+                'allocated' => 1000 * 1024 ** 3,
+                'user_within_team_space_allocated' => 100 * 1024 ** 3,
+                'user_within_team_space_limit_type' => ['.tag' => 'stop_sync'],
+            ],
+        ], JSON_THROW_ON_ERROR));
+
+        $result = testerWithResponses(connectedResponses(spaceUsage: $usage))->test(['authorization_token' => 'valid-token']);
+
+        expect($result['message'])->toContain($expected)
+            ->and($result['warnings'][0] ?? '')->toContain('95%');
+    })->with([
+        'full team space' => [10 * 1024 ** 3, 950 * 1024 ** 3, '950 GB of 1000 GB'],
+        'full member quota' => [95 * 1024 ** 3, 200 * 1024 ** 3, '95 GB of 100 GB'],
+    ]);
+
     it('still succeeds without the usage when Dropbox does not return it', function () {
         $result = testerWithResponses(connectedResponses('Jane Doe', new Response(500, [], 'server exploded')))
             ->test(['authorization_token' => 'valid-token']);
