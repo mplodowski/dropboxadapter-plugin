@@ -8,6 +8,7 @@ use October\Rain\Database\Model;
 use October\Rain\Database\Traits\Encryptable;
 use October\Rain\Database\Traits\Validation;
 use October\Rain\Exception\ValidationException;
+use October\Rain\Support\Facades\Flash;
 use RuntimeException;
 use System\Behaviors\SettingsModel;
 
@@ -79,9 +80,11 @@ class Settings extends Model
         }
 
         if ($missing !== [] && count($missing) < count($keys)) {
-            throw new ValidationException(array_fill_keys(
-                $missing,
-                trans('renatio.dropboxadapter::lang.settings.refresh_field_required'),
+            throw new ValidationException(array_map(
+                fn (string $key) => trans('renatio.dropboxadapter::lang.settings.refresh_field_required', [
+                    'field' => trans("renatio.dropboxadapter::lang.field.{$key}"),
+                ]),
+                array_combine($missing, $missing),
             ));
         }
 
@@ -172,6 +175,18 @@ class Settings extends Model
             : $this->getSettingsValue('auth_mode');
     }
 
+    public function afterSave(): void
+    {
+        if ($this->currentAuthMode() === self::MODE_ACCESS_TOKEN && static::isShortLivedToken($this->readCredential('authorization_token'))) {
+            Flash::warning(trans('renatio.dropboxadapter::lang.settings.short_lived_token'));
+        }
+    }
+
+    public static function isShortLivedToken(mixed $token): bool
+    {
+        return is_string($token) && str_starts_with(trim($token), 'sl.');
+    }
+
     public function initSettingsData(): void
     {
         $this->auth_mode = self::MODE_REFRESH_TOKEN;
@@ -192,30 +207,28 @@ class Settings extends Model
 
         $credentials = static::credentialsFrom($values);
 
-        $failure = $settings->decryptionFailure($credentials, $values['auth_mode']);
-
-        if ($failure !== null) {
-            throw new RuntimeException($failure);
+        if ($settings->lacksDecryptableSecret($credentials, $values['auth_mode'])) {
+            throw new RuntimeException(trans('renatio.dropboxadapter::lang.exception.undecryptable_credentials'));
         }
 
         return $credentials;
     }
 
     /**
-     * Explains why the selected mode lacks a secret that is stored, but was encrypted
+     * Tells whether the selected mode lacks a secret that is stored, but was encrypted
      * with a different APP_KEY, unless a new value replaces it.
      *
      * @param  array<string, string>  $credentials
      */
-    public function decryptionFailure(array $credentials, mixed $authMode): ?string
+    public function lacksDecryptableSecret(array $credentials, mixed $authMode): bool
     {
         foreach (static::credentialKeys($authMode) as $key) {
             if (isset($this->undecryptable[$key]) && ! isset($credentials[$key])) {
-                return trans('renatio.dropboxadapter::lang.exception.undecryptable_credentials');
+                return true;
             }
         }
 
-        return null;
+        return false;
     }
 
     public function hasUndecryptableCredentials(): bool

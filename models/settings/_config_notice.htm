@@ -2,5 +2,5 @@
     <?= e(trans('renatio.dropboxadapter::lang.settings.config_notice')) ?>
 </p>
 <?php if ($formModel->hasUndecryptableCredentials()): ?>
-    <?= Ui::callout()->warning()->commentHtml('<p>' . e(trans('renatio.dropboxadapter::lang.exception.undecryptable_credentials')) . '</p>') ?>
+    <?= Ui::callout()->warning()->commentHtml('<p>' . e(trans('renatio.dropboxadapter::lang.settings.undecryptable_notice')) . '</p>') ?>
 <?php endif ?>

@@ -23,7 +23,7 @@ This plugin requires PHP 8.0 and October CMS 3.0 or higher.
 There are a couple of ways to install this plugin.
 
 1. Use the October [Marketplace](https://octobercms.com/help/site/marketplace) and the __Add to project__ button.
-2. Use the October backend area *Settings > System > Updates & Plugins > Install Plugins* and type
+2. Use the October backend area *Settings > System > Software Updates > Install Packages* and type
    __Renatio.DropboxAdapter__.
 3. Use the `php artisan plugin:install Renatio.DropboxAdapter` command.
 4. Use `composer require renatio/dropboxadapter-plugin` in the project root.
@@ -41,7 +41,8 @@ The backend settings page needs the **Manage Dropbox settings** permission, on t
    * **Full Dropbox**: the app sees every file in the account.
 3. On the **Permissions** tab enable `files.metadata.read`, `files.metadata.write`, `files.content.read`,
    `files.content.write` and `account_info.read` (used by the connection test), then click **Submit**. Without
-   `files.content.write` every upload fails with `missing_scope`.
+   `files.content.write` every upload fails with `missing_scope`, and without `files.content.read` a backup uploads but
+   cannot be downloaded.
 
 Change the permissions before you generate a token: a token keeps the permissions it was issued with.
 
