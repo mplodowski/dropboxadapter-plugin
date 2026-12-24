@@ -11,6 +11,7 @@ v4.1.0:
     - The connection test checks app permissions and space usage, and warns about short-lived access tokens.
     - Register a `dropbox` disk from the backend settings, with a folder option.
     - Add the `dropbox:test` command.
+    - Support Dropbox Business team folders with the `namespace_id` and `team_member_id` disk options.
     - Retry throttled and transient Dropbox requests, with connection and stall timeouts.
     - Support temporary URLs on the disk.
     - Translate the plugin into nine languages, including Polish.

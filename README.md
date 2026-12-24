@@ -117,6 +117,19 @@ The `root` option scopes a disk from `config/filesystems.php` to a folder:
 'root' => '/backups',
 ```
 
+### Dropbox Business
+
+Two more options are available for a disk in `config/filesystems.php`:
+
+```php
+'namespace_id' => env('DROPBOX_NAMESPACE_ID'),
+'team_member_id' => env('DROPBOX_TEAM_MEMBER_ID'),
+```
+
+- `namespace_id` is the ID of a team folder or a team space. Paths, including `root`, are then relative to it, so
+  backups do not end up in one employee's private folder.
+- `team_member_id` selects the member a token of a team app acts for. Leave it out with a regular user's token.
+
 ## Backup Manager
 
 Save the credentials in the backend settings or configure a disk as above, then select it in the Backup Manager
