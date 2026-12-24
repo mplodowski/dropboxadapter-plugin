@@ -32,12 +32,6 @@ parameters:
     treatPhpDocTypesAsCertain: false
 
     ignoreErrors:
-        # The plugin handler is attached to the controller with addDynamicMethod() at runtime.
-        -
-            identifier: method.notFound
-            message: '#Call to an undefined method Backend\\Classes\\Controller::onTestDropboxConnection\(\)#'
-            path: tests/Integration/TestConnectionHandlerTest.php
-
         # Mail::pretend() is an October addition to the Laravel mailer, absent from the facade docblock.
         -
             identifier: staticMethod.notFound

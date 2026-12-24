@@ -9,6 +9,7 @@ v4.0.2: Update dependencies.
 v4.1.0:
     - Add OAuth2 refresh token support and a backend settings page with a connection test.
     - The connection test checks app permissions and space usage, and warns about short-lived access tokens.
+    - Connect to Dropbox from the settings page, without getting the refresh token by hand.
     - Register a `dropbox` disk from the backend settings, with a folder option.
     - Add the `dropbox:test` command.
     - Support Dropbox Business team folders with the `namespace_id` and `team_member_id` disk options.

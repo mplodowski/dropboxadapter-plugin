@@ -2,10 +2,7 @@
 
 namespace Renatio\DropboxAdapter\Classes;
 
-use GuzzleHttp\Exception\ConnectException;
-use GuzzleHttp\Exception\RequestException;
 use Illuminate\Support\Facades\Log;
-use InvalidArgumentException;
 use Renatio\DropboxAdapter\Models\Settings;
 use RuntimeException;
 use Spatie\Dropbox\Client;
@@ -31,18 +28,8 @@ class ConnectionTester
             $client = $this->client($config);
             $account = $client->getAccountInfo();
             $this->probePermissions($client, $config['root'] ?? '');
-        } catch (InvalidArgumentException $e) {
-            return $this->failure($e->getMessage());
-        } catch (BadRequest $e) {
-            return $this->failure($this->describeBadRequest($e));
-        } catch (ConnectException|RequestException $e) {
-            Log::warning($e);
-
-            return $this->failure($this->describeHttpFailure($e));
         } catch (Throwable $e) {
-            Log::warning($e);
-
-            return $this->failure($e->getMessage());
+            return ['success' => false, 'message' => (new FailureDescriber)->describe($e)];
         }
 
         return $this->success($client, $account, $config);
@@ -202,45 +189,5 @@ class ConnectionTester
         return $account['name']['display_name']
             ?? $account['email']
             ?? trans('renatio.dropboxadapter::lang.settings.unknown_account');
-    }
-
-    protected function describeBadRequest(BadRequest $exception): string
-    {
-        return $exception->getMessage() !== ''
-            ? $exception->getMessage()
-            : trans('renatio.dropboxadapter::lang.settings.invalid_credentials');
-    }
-
-    /**
-     * The raw message holds the endpoint URL and response fragments, so it only goes to the log.
-     */
-    protected function describeHttpFailure(ConnectException|RequestException $exception): string
-    {
-        $response = $exception instanceof RequestException ? $exception->getResponse() : null;
-
-        if ($response === null) {
-            return trans('renatio.dropboxadapter::lang.settings.connection_failed');
-        }
-
-        $status = $response->getStatusCode();
-        $body = json_decode((string) $response->getBody(), true);
-        $summary = $body['error_summary'] ?? null;
-        $scope = $body['error']['required_scope'] ?? null;
-
-        return match (true) {
-            $status === 401 && is_string($scope) && $scope !== '' => trans('renatio.dropboxadapter::lang.settings.missing_scope', ['scope' => $scope]),
-            $status === 429 || $status >= 500 => trans('renatio.dropboxadapter::lang.settings.dropbox_unavailable', ['status' => $status]),
-            is_string($summary) && $summary !== '' => trans('renatio.dropboxadapter::lang.settings.dropbox_rejected', ['reason' => rtrim($summary, '/.')]),
-            $status === 401 => trans('renatio.dropboxadapter::lang.settings.invalid_credentials'),
-            default => trans('renatio.dropboxadapter::lang.settings.dropbox_error', ['status' => $status]),
-        };
-    }
-
-    /**
-     * @return array{success: bool, message: string, warnings?: list<string>}
-     */
-    protected function failure(string $message): array
-    {
-        return ['success' => false, 'message' => $message];
     }
 }

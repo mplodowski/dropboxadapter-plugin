@@ -1,7 +1,5 @@
 <?php
 
-use Backend\Classes\Controller;
-use Backend\Widgets\Form;
 use Renatio\DropboxAdapter\Classes\ConnectionTester;
 use Renatio\DropboxAdapter\Models\Settings;
 
@@ -29,20 +27,7 @@ beforeEach(function () {
  */
 function testConnectionWith(array $input): array
 {
-    request()->setMethod('POST');
-    request()->request->replace(['Settings' => $input]);
-
-    Settings::clearInternalCache();
-    $model = Settings::instance();
-    $controller = new Controller;
-
-    (new Form($controller, [
-        'model' => $model,
-        'arrayName' => 'Settings',
-        'fields' => $model->getFieldConfig()->fields,
-    ]))->bindToController();
-
-    return $controller->onTestDropboxConnection();
+    return callSettingsHandler('onTestDropboxConnection', $input);
 }
 
 describe('Test connection handler', function () {

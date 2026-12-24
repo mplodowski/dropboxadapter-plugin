@@ -13,7 +13,7 @@ use Spatie\Dropbox\RefreshableTokenProvider;
 
 class RefreshTokenProvider implements RefreshableTokenProvider
 {
-    protected const TOKEN_ENDPOINT = 'https://api.dropbox.com/oauth2/token';
+    public const TOKEN_ENDPOINT = 'https://api.dropbox.com/oauth2/token';
 
     /**
      * Dropbox access tokens live for 4 hours; expire early to avoid racing the deadline.
@@ -123,17 +123,17 @@ class RefreshTokenProvider implements RefreshableTokenProvider
                 ],
             ]);
         } catch (ClientException $exception) {
-            $rejection = $this->oauthRejection($exception);
+            $rejection = OAuthRejection::fromException($exception);
 
             if ($rejection === null) {
                 throw $exception;
             }
 
-            if (in_array($rejection['error'], self::DEFINITIVE_REJECTIONS, true)) {
-                rescue(fn () => $this->cache()->put($this->rejectionKey(), $rejection, self::REJECTION_TTL), report: false);
+            if (in_array($rejection->error, self::DEFINITIVE_REJECTIONS, true)) {
+                rescue(fn () => $this->cache()->put($this->rejectionKey(), (array) $rejection, self::REJECTION_TTL), report: false);
             }
 
-            throw $this->rejectionException($rejection['error'], $rejection['reason'], $exception);
+            throw $this->rejectionException($rejection->error, $rejection->reason, $exception);
         }
 
         $payload = json_decode((string) $response->getBody(), true);
@@ -148,36 +148,6 @@ class RefreshTokenProvider implements RefreshableTokenProvider
         $this->cache()->forget($this->rejectionKey());
 
         return $token;
-    }
-
-    /**
-     * The Dropbox client would hand an OAuth rejection to its API error parser, which expects
-     * an error_summary that OAuth error responses do not have. Anything else, such as a 429,
-     * stays an HTTP error.
-     *
-     * @return array{error: string, reason: string}|null
-     */
-    protected function oauthRejection(ClientException $exception): ?array
-    {
-        $response = $exception->getResponse();
-
-        if (! in_array($response->getStatusCode(), [400, 401], true)) {
-            return null;
-        }
-
-        $body = json_decode((string) $response->getBody(), true);
-        $error = $body['error'] ?? null;
-
-        if (! is_string($error) || $error === '') {
-            return null;
-        }
-
-        $description = $body['error_description'] ?? null;
-
-        return [
-            'error' => $error,
-            'reason' => is_string($description) && $description !== '' ? "{$error}: {$description}" : $error,
-        ];
     }
 
     protected function rejectionException(string $error, string $reason, ?ClientException $previous = null): RuntimeException

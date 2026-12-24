@@ -50,6 +50,19 @@ Change the permissions before you generate a token: a token keeps the permission
 
 You need the **App key** and **App secret** from the app's **Settings** tab.
 
+### In the backend
+
+1. Open *Settings > System > Dropbox Adapter* and enter the app key and app secret.
+2. Click **Open Dropbox** and allow access in the new tab.
+3. Paste the access code Dropbox shows and click **Save code** within a few minutes.
+
+The plugin exchanges the code for a refresh token, saves it with the rest of the form and tests the connection.
+**Disconnect** revokes the access again and removes the saved credentials.
+
+### Manually
+
+Use this when you keep the credentials in `.env`.
+
 1. Open this address in a browser, with your app key in place of `APP_KEY`, and allow access:
 
    ```
@@ -71,8 +84,8 @@ You need the **App key** and **App secret** from the app's **Settings** tab.
 
 ### Backend settings
 
-Enter the credentials in *Settings > System > Dropbox Adapter* and save. The plugin then registers a disk named
-`dropbox`, so there is no configuration file to edit. **Dropbox folder** sets the folder where this disk stores files.
+Connect to Dropbox in *Settings > System > Dropbox Adapter*, see [Getting a refresh token](#getting-a-refresh-token).
+The plugin then registers a disk named `dropbox`, so there is no configuration file to edit. **Dropbox folder** sets the folder where this disk stores files.
 Secrets are encrypted before they are stored. The **Test connection** button checks the credentials against the Dropbox
 API without writing any files.
 
