@@ -80,9 +80,11 @@ class Settings extends Model
         }
 
         if ($missing !== [] && count($missing) < count($keys)) {
-            throw new ValidationException(array_fill_keys(
-                $missing,
-                trans('renatio.dropboxadapter::lang.settings.refresh_field_required'),
+            throw new ValidationException(array_map(
+                fn (string $key) => trans('renatio.dropboxadapter::lang.settings.refresh_field_required', [
+                    'field' => trans("renatio.dropboxadapter::lang.field.{$key}"),
+                ]),
+                array_combine($missing, $missing),
             ));
         }
 
@@ -205,30 +207,28 @@ class Settings extends Model
 
         $credentials = static::credentialsFrom($values);
 
-        $failure = $settings->decryptionFailure($credentials, $values['auth_mode']);
-
-        if ($failure !== null) {
-            throw new RuntimeException($failure);
+        if ($settings->lacksDecryptableSecret($credentials, $values['auth_mode'])) {
+            throw new RuntimeException(trans('renatio.dropboxadapter::lang.exception.undecryptable_credentials'));
         }
 
         return $credentials;
     }
 
     /**
-     * Explains why the selected mode lacks a secret that is stored, but was encrypted
+     * Tells whether the selected mode lacks a secret that is stored, but was encrypted
      * with a different APP_KEY, unless a new value replaces it.
      *
      * @param  array<string, string>  $credentials
      */
-    public function decryptionFailure(array $credentials, mixed $authMode): ?string
+    public function lacksDecryptableSecret(array $credentials, mixed $authMode): bool
     {
         foreach (static::credentialKeys($authMode) as $key) {
             if (isset($this->undecryptable[$key]) && ! isset($credentials[$key])) {
-                return trans('renatio.dropboxadapter::lang.exception.undecryptable_credentials');
+                return true;
             }
         }
 
-        return null;
+        return false;
     }
 
     public function hasUndecryptableCredentials(): bool

@@ -18,6 +18,8 @@ class ConnectionTester
 {
     protected const SPACE_WARNING_RATIO = 0.9;
 
+    protected const MISSING_FILE = '/renatio-dropboxadapter-permission-probe';
+
     /**
      * @param  array<string, mixed>  $config
      * @return array{success: bool, message: string, warnings?: list<string>}
@@ -27,7 +29,7 @@ class ConnectionTester
         try {
             $client = $this->client($config);
             $account = $client->getAccountInfo();
-            $this->probePermissions($client, $config['root'] ?? '');
+            $this->probePermissions($client);
         } catch (InvalidArgumentException $e) {
             return $this->failure($e->getMessage());
         } catch (BadRequest $e) {
@@ -90,27 +92,27 @@ class ConnectionTester
 
     /**
      * A folder cursor needs files.metadata.read, and a closed empty upload session needs
-     * files.content.write without ever becoming a file. A missing root folder only means
-     * nothing was uploaded yet.
+     * files.content.write without ever becoming a file. A link needs files.content.read,
+     * which Dropbox checks before it looks for the file.
      */
-    protected function probePermissions(Client $client, mixed $root): void
+    protected function probePermissions(Client $client): void
     {
-        $path = is_string($root) ? trim($root, '/') : '';
+        $client->rpcEndpointRequest('files/list_folder/get_latest_cursor', ['path' => '']);
+
+        $client->uploadSessionStart('', true);
 
         try {
-            $client->rpcEndpointRequest('files/list_folder/get_latest_cursor', ['path' => $path === '' ? '' : "/{$path}"]);
+            $client->getTemporaryLink(self::MISSING_FILE);
         } catch (BadRequest $e) {
-            if (! str_starts_with($e->getMessage(), 'path/not_found')) {
+            if ($e->dropboxCode !== 'path') {
                 throw $e;
             }
         }
-
-        $client->uploadSessionStart('', true);
     }
 
     /**
      * A team member's usage counts against the team's space, unless the team gave them
-     * a quota of their own.
+     * a quota that actually stops uploads; an alert_only quota only notifies.
      *
      * @return array{int, int}|null
      */
@@ -130,8 +132,9 @@ class ConnectionTester
 
         if (($allocation['.tag'] ?? null) === 'team') {
             $memberQuota = $allocation['user_within_team_space_allocated'] ?? 0;
+            $limitType = $allocation['user_within_team_space_limit_type']['.tag'] ?? null;
 
-            if (is_int($memberQuota) && $memberQuota > 0) {
+            if (is_int($memberQuota) && $memberQuota > 0 && $limitType === 'stop_sync') {
                 $allocated = $memberQuota;
             } else {
                 $used = $allocation['used'] ?? null;

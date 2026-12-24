@@ -49,8 +49,14 @@ function connectedResponses(string $displayName = 'Jane Doe', ?Response $spaceUs
         accountResponse($displayName),
         new Response(200, [], '{"cursor":"c"}'),
         new Response(200, [], '{"session_id":"probe"}'),
+        missingFileResponse(),
         $spaceUsage ?? spaceUsageResponse(1024, 1024 ** 4),
     ];
+}
+
+function missingFileResponse(): Response
+{
+    return new Response(409, [], '{"error_summary":"path/not_found/..","error":{".tag":"path","path":{".tag":"not_found"}}}');
 }
 
 function spaceUsageResponse(int $used, int $allocated): Response
@@ -180,6 +186,16 @@ describe('ConnectionTester', function () {
             ->toContain('App Console');
     });
 
+    it('names the missing read permission, without which a backup uploads but cannot be downloaded', function () {
+        $result = testerWithResponses([
+            ...array_slice(connectedResponses(), 0, 3),
+            new Response(401, [], '{"error_summary":"missing_scope/..","error":{".tag":"missing_scope","required_scope":"files.content.read"}}'),
+        ])->test(['authorization_token' => 'valid-token']);
+
+        expect($result['success'])->toBeFalse()
+            ->and($result['message'])->toContain('files.content.read');
+    });
+
     it('warns that an sl. access token is short-lived', function () {
         $result = testerWithResponses(connectedResponses())->test(['authorization_token' => 'sl.short-lived']);
 
@@ -203,6 +219,23 @@ describe('ConnectionTester', function () {
         expect($result['success'])->toBeTrue()
             ->and($result['warnings'] ?? [])->toHaveCount(1)
             ->and($result['warnings'][0] ?? '')->toContain('95%');
+    });
+
+    it('measures a team member against the team space when the member quota only alerts', function () {
+        $usage = new Response(200, [], json_encode([
+            'used' => 95 * 1024 ** 3,
+            'allocation' => [
+                '.tag' => 'team',
+                'used' => 1024 ** 4,
+                'allocated' => 10 * 1024 ** 4,
+                'user_within_team_space_allocated' => 100 * 1024 ** 3,
+                'user_within_team_space_limit_type' => ['.tag' => 'alert_only'],
+            ],
+        ], JSON_THROW_ON_ERROR));
+
+        $result = testerWithResponses(connectedResponses('Jane Doe', $usage))->test(['authorization_token' => 'valid-token']);
+
+        expect($result['warnings'] ?? [])->toBeEmpty();
     });
 
     it('still succeeds without the usage when Dropbox does not return it', function () {

@@ -301,6 +301,15 @@ describe('Settings', function () {
         expect(validationErrorFields($settings))->toBe(['refresh_token']);
     });
 
+    it('names the missing refresh credential in the validation message', function () {
+        $settings = Settings::instance();
+        $settings->auth_mode = 'refresh_token';
+        $settings->app_key = 'key';
+        $settings->refresh_token = 'refresh';
+
+        expect(fn () => $settings->save())->toThrow(ValidationException::class, 'App secret');
+    });
+
     it('requires a token in access token mode', function () {
         $settings = Settings::instance();
         $settings->auth_mode = 'authorization_token';

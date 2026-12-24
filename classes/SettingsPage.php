@@ -30,8 +30,7 @@ class SettingsPage
         $authMode = $data['auth_mode'] ?? null;
         $credentials = Settings::credentialsFrom($data);
 
-        $failure = $this->settings->decryptionFailure($credentials, $authMode)
-            ?? $this->missingFieldsMessage(Settings::missingCredentials($credentials, $authMode));
+        $failure = $this->failureMessage($credentials, $authMode);
 
         $result = $failure === null
             ? app(ConnectionTester::class)->test($credentials)
@@ -41,10 +40,16 @@ class SettingsPage
     }
 
     /**
-     * @param  list<string>  $missing
+     * @param  array<string, string>  $credentials
      */
-    protected function missingFieldsMessage(array $missing): ?string
+    protected function failureMessage(array $credentials, mixed $authMode): ?string
     {
+        if ($this->settings->lacksDecryptableSecret($credentials, $authMode)) {
+            return trans('renatio.dropboxadapter::lang.settings.undecryptable_notice');
+        }
+
+        $missing = Settings::missingCredentials($credentials, $authMode);
+
         if ($missing === []) {
             return null;
         }
