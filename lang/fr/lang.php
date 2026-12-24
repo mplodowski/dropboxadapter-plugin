@@ -12,7 +12,7 @@ return [
     'settings' => [
         'label' => 'Dropbox Adapter',
         'description' => 'Configurer les identifiants Dropbox utilisés par les disques du système de fichiers.',
-        'config_notice' => 'Les identifiants définis dans config/filesystems.php ont priorité sur les valeurs ci-dessous. Ces paramètres ne servent qu\'aux disques qui ne définissent pas leurs propres identifiants.',
+        'config_notice' => 'Une fois les identifiants enregistrés, un disque nommé « dropbox » est disponible, par exemple dans Backup Manager. Les disques et identifiants définis dans config/filesystems.php ont priorité.',
         'auth_mode_refresh' => 'Jeton d\'actualisation (recommandé)',
         'auth_mode_token' => 'Jeton d\'accès (ancienne méthode)',
         'test_connection' => 'Tester la connexion',
@@ -40,11 +40,13 @@ return [
         'app_secret' => 'Secret de l\'application',
         'refresh_token' => 'Jeton d\'actualisation',
         'authorization_token' => 'Jeton d\'accès',
+        'root' => 'Dossier Dropbox',
     ],
     'comment' => [
         'auth_mode' => 'Dropbox abandonne progressivement les jetons d\'accès de longue durée. Utilisez un jeton d\'actualisation pour que le jeton d\'accès se renouvelle automatiquement.',
         'refresh_token' => 'S\'obtient une seule fois auprès de Dropbox avec la clé et le secret de votre application. Le README du plugin explique comment dans la section « Getting a refresh token ».',
         'authorization_token' => 'Un jeton généré aujourd\'hui dans la Dropbox App Console expire au bout d\'environ quatre heures. Utilisez plutôt un jeton d\'actualisation.',
+        'root' => 'Le dossier où le disque « dropbox » de ces paramètres enregistre les fichiers. Laissez vide pour le niveau supérieur. Les disques de config/filesystems.php utilisent leur propre option root.',
         'test_connection' => 'Vérifie les identifiants auprès de l\'API Dropbox sans écrire aucun fichier.',
     ],
     'exception' => [

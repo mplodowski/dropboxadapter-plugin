@@ -8,7 +8,7 @@ Dropbox v2 API filesystem adapter for [October CMS](https://octobercms.com).
 
 ## Features
 
-* A `dropbox` filesystem driver for `config/filesystems.php`
+* A `dropbox` disk set up in the backend, or a filesystem driver for `config/filesystems.php`
 * OAuth2 refresh tokens, renewed automatically
 * Credentials stored encrypted in the backend settings, with a connection test
 * Retries for throttled and transient Dropbox failures
@@ -69,7 +69,17 @@ You need the **App key** and **App secret** from the app's **Settings** tab.
 
 ## Configuration
 
-Add a disk to the `disks` array in `config/filesystems.php`:
+### Backend settings
+
+Enter the credentials in *Settings > System > Dropbox Adapter* and save. The plugin then registers a disk named
+`dropbox`, so there is no configuration file to edit. **Dropbox folder** sets the folder where this disk stores files.
+Secrets are encrypted before they are stored. The **Test connection** button checks the credentials against the Dropbox
+API without writing any files.
+
+### Configuration file
+
+To keep the credentials in `.env`, or to use another disk name, add a disk to the `disks` array in
+`config/filesystems.php`:
 
 ```php
 'dropbox' => [
@@ -80,23 +90,11 @@ Add a disk to the `disks` array in `config/filesystems.php`:
 ],
 ```
 
-Set the values in your `.env` file. The plugin exchanges the refresh token for an access token, caches it encrypted in
-the application cache and renews it when Dropbox rejects it.
+A disk named `dropbox` in this file replaces the one from the backend settings, including its folder. A disk that
+defines the driver alone, without any credentials, uses the credentials from the backend settings.
 
-### Backend settings
-
-Instead of `.env` values you can enter the credentials in *Settings > System > Dropbox Adapter*. The disk itself still
-has to be defined in `config/filesystems.php`, with the driver alone:
-
-```php
-'dropbox' => [
-    'driver' => 'dropbox',
-],
-```
-
-A disk falls back to the backend settings only when it defines no credentials of its own, so values in
-`config/filesystems.php` always win. Secrets are encrypted before they are stored. The **Test connection** button
-checks the credentials against the Dropbox API without writing any files.
+The plugin exchanges the refresh token for an access token, caches it encrypted in the application cache and renews it
+when Dropbox rejects it.
 
 ### Access token (legacy)
 
@@ -113,7 +111,7 @@ refresh token for anything that has to keep working. If both are configured, the
 
 ### Root folder
 
-The `root` option scopes the disk to a folder:
+The `root` option scopes a disk from `config/filesystems.php` to a folder:
 
 ```php
 'root' => '/backups',
@@ -121,8 +119,8 @@ The `root` option scopes the disk to a folder:
 
 ## Backup Manager
 
-Configure the `dropbox` disk as above, then select it in the Backup Manager settings, on the **Destination** tab, under
-**Disks**.
+Save the credentials in the backend settings or configure a disk as above, then select it in the Backup Manager
+settings, on the **Destination** tab, under **Disks**.
 
 ## Temporary URLs
 

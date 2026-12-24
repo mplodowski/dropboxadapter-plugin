@@ -9,6 +9,7 @@ v4.0.2: Update dependencies.
 v4.1.0:
     - Add OAuth2 refresh token support and a backend settings page with a connection test.
     - The connection test checks app permissions and space usage, and warns about short-lived access tokens.
+    - Register a `dropbox` disk from the backend settings, with a folder option.
     - Retry throttled and transient Dropbox requests, with connection and stall timeouts.
     - Support temporary URLs on the disk.
     - Translate the plugin into nine languages, including Polish.

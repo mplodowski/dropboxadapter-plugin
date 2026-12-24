@@ -12,7 +12,7 @@ return [
     'settings' => [
         'label' => 'Dropbox Adapter',
         'description' => 'Configure Dropbox credentials used by filesystem disks.',
-        'config_notice' => 'Credentials defined in config/filesystems.php take precedence over the values below. These settings are only used for disks that do not define their own credentials.',
+        'config_notice' => 'Once you save the credentials, a disk named "dropbox" is available, for example in Backup Manager. Disks and credentials defined in config/filesystems.php take precedence.',
         'auth_mode_refresh' => 'Refresh token (recommended)',
         'auth_mode_token' => 'Access token (legacy)',
         'test_connection' => 'Test connection',
@@ -40,11 +40,13 @@ return [
         'app_secret' => 'App secret',
         'refresh_token' => 'Refresh token',
         'authorization_token' => 'Access token',
+        'root' => 'Dropbox folder',
     ],
     'comment' => [
         'auth_mode' => 'Dropbox is phasing out long-lived access tokens. Use a refresh token so the access token renews automatically.',
         'refresh_token' => 'Obtained once from Dropbox with your app key and secret. The plugin README explains how, in "Getting a refresh token".',
         'authorization_token' => 'A token generated in the Dropbox App Console today expires after about four hours. Use a refresh token instead.',
+        'root' => 'The folder where the "dropbox" disk from these settings stores files. Leave it empty for the top level. Disks from config/filesystems.php use their own root option.',
         'test_connection' => 'Verifies the credentials against the Dropbox API without writing any files.',
     ],
     'exception' => [

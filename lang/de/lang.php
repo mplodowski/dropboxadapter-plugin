@@ -12,7 +12,7 @@ return [
     'settings' => [
         'label' => 'Dropbox Adapter',
         'description' => 'Dropbox-Zugangsdaten für die Speicherorte des Dateisystems konfigurieren.',
-        'config_notice' => 'In config/filesystems.php definierte Zugangsdaten haben Vorrang vor den Werten unten. Diese Einstellungen gelten nur für Speicherorte ohne eigene Zugangsdaten.',
+        'config_notice' => 'Nach dem Speichern der Zugangsdaten steht ein Speicherort namens „dropbox“ bereit, zum Beispiel im Backup Manager. In config/filesystems.php definierte Speicherorte und Zugangsdaten haben Vorrang.',
         'auth_mode_refresh' => 'Refresh-Token (empfohlen)',
         'auth_mode_token' => 'Zugriffstoken (veraltet)',
         'test_connection' => 'Verbindung testen',
@@ -40,11 +40,13 @@ return [
         'app_secret' => 'App-Geheimnis',
         'refresh_token' => 'Refresh-Token',
         'authorization_token' => 'Zugriffstoken',
+        'root' => 'Dropbox-Ordner',
     ],
     'comment' => [
         'auth_mode' => 'Dropbox stellt langlebige Zugriffstokens schrittweise ein. Verwenden Sie ein Refresh-Token, damit sich das Zugriffstoken automatisch erneuert.',
         'refresh_token' => 'Wird einmalig mit App-Schlüssel und App-Geheimnis bei Dropbox abgerufen. Wie das geht, erklärt die README des Plugins im Abschnitt "Getting a refresh token".',
         'authorization_token' => 'Ein heute in der Dropbox App Console erzeugtes Token läuft nach etwa vier Stunden ab. Verwenden Sie stattdessen ein Refresh-Token.',
+        'root' => 'Ordner, in dem der Speicherort „dropbox“ aus diesen Einstellungen Dateien ablegt. Leer bedeutet die oberste Ebene. Speicherorte aus config/filesystems.php verwenden ihre eigene Option root.',
         'test_connection' => 'Prüft die Zugangsdaten über die Dropbox-API, ohne Dateien zu schreiben.',
     ],
     'exception' => [

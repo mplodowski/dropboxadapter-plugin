@@ -18,6 +18,7 @@ use System\Models\SettingModel;
  * @property string|null $app_secret
  * @property string|null $refresh_token
  * @property string|null $authorization_token
+ * @property string|null $root
  */
 class Settings extends SettingModel
 {
@@ -202,6 +203,29 @@ class Settings extends SettingModel
         }
 
         return $credentials;
+    }
+
+    /**
+     * Runs on every request, so it does not decrypt anything.
+     */
+    public static function hasCredentials(): bool
+    {
+        $settings = static::instance();
+
+        foreach (static::credentialKeys($settings->auth_mode) as $key) {
+            if (($settings->attributes[$key] ?? '') === '') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public static function rootFolder(): string
+    {
+        $root = static::instance()->root;
+
+        return is_string($root) ? '/' . trim($root, '/ ') : '';
     }
 
     /**
