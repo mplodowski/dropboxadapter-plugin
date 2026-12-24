@@ -3,7 +3,6 @@
 namespace Renatio\DropboxAdapter\Tests;
 
 use Illuminate\Database\Connection;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Mockery;
@@ -16,7 +15,6 @@ use PDO;
 use ReflectionClass;
 use ReflectionException;
 use Renatio\DropboxAdapter\Models\Settings;
-use System\Behaviors\SettingsModel;
 use TestCase;
 use Throwable;
 
@@ -60,13 +58,13 @@ abstract class OctoberPestTestCase extends TestCase
     /**
      * Must run before flushModelEventListeners(): constructing a settings model
      * afterwards re-registers its nicer events on the dying dispatcher, and the
-     * next test then saves settings without the SettingsModel behavior hooks.
+     * next test then saves settings without the SettingModel hooks.
      */
     protected function clearSettingsCache(): void
     {
-        Cache::forget('system::settings.' . (new Settings)->settingsCode);
+        (new Settings)->clearCache();
 
-        SettingsModel::clearInternalCache();
+        Settings::clearInternalCache();
     }
 
     protected function restoreInMemoryConnection(): void

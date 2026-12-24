@@ -71,6 +71,23 @@ describe('DropboxServiceProvider', function () {
         });
     });
 
+    describe('Unsupported Operations', function () {
+        it('reports files as private, since Dropbox has no visibility', function () {
+            $this->configureDropboxDisk('visibility_disk');
+
+            expect(Storage::disk('visibility_disk')->getVisibility('backup.zip'))->toBe('private');
+        });
+
+        it('returns false for a missing directory that cannot be deleted', function () {
+            $this->configureDropboxDisk('missing_directory_disk');
+            $disk = Storage::disk('missing_directory_disk');
+
+            mockDropboxHttp($disk, [new GuzzleHttp\Psr7\Response(409, [], '{"error_summary":"path_lookup/not_found/"}')]);
+
+            expect($disk->deleteDirectory('missing'))->toBeFalse();
+        });
+    });
+
     describe('Configuration Validation', function () {
         it('rejects a disk without any credentials', function () {
             config()->set('filesystems.disks.invalid_dropbox', ['driver' => 'dropbox']);

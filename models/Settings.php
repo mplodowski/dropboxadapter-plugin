@@ -3,14 +3,14 @@
 namespace Renatio\DropboxAdapter\Models;
 
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Crypt;
-use October\Rain\Database\Model;
 use October\Rain\Database\Traits\Encryptable;
 use October\Rain\Database\Traits\Validation;
 use October\Rain\Exception\ValidationException;
 use October\Rain\Support\Facades\Flash;
 use RuntimeException;
-use System\Behaviors\SettingsModel;
+use System\Models\SettingModel;
 
 /**
  * @property string|null $auth_mode
@@ -18,15 +18,8 @@ use System\Behaviors\SettingsModel;
  * @property string|null $app_secret
  * @property string|null $refresh_token
  * @property string|null $authorization_token
- *
- * @method mixed getSettingsValue(string $key, mixed $default = null)
- * @method \stdClass getFieldConfig()
- * @method void resetDefault()
- * @method static static instance()
- * @method static bool set(string|array<string, mixed> $key, mixed $value = null)
- * @method static void clearInternalCache()
  */
-class Settings extends Model
+class Settings extends SettingModel
 {
     use Encryptable {
         getEncryptableValue as decryptEncryptableValue;
@@ -38,9 +31,6 @@ class Settings extends Model
     public const MODE_ACCESS_TOKEN = 'authorization_token';
 
     protected const CREDENTIAL_KEYS = ['app_key', 'app_secret', 'refresh_token', 'authorization_token'];
-
-    /** @var array<int, class-string> */
-    public $implement = [SettingsModel::class];
 
     /** @var string */
     public $settingsCode = 'renatio_dropboxadapter_settings';
@@ -69,11 +59,11 @@ class Settings extends Model
     {
         $this->keepUndecryptableSecrets();
 
-        $keys = static::credentialKeys($this->currentAuthMode());
+        $keys = static::credentialKeys($this->auth_mode);
 
         $missing = array_filter($keys, fn (string $key) => ! $this->isFilled($key));
 
-        if ($missing !== [] && $this->currentAuthMode() === self::MODE_ACCESS_TOKEN) {
+        if ($missing !== [] && $this->auth_mode === self::MODE_ACCESS_TOKEN) {
             throw new ValidationException([
                 'authorization_token' => trans('renatio.dropboxadapter::lang.settings.token_required'),
             ]);
@@ -97,7 +87,7 @@ class Settings extends Model
     protected function clearInactiveCredentials(array $activeKeys): void
     {
         foreach (array_diff(static::CREDENTIAL_KEYS, $activeKeys) as $key) {
-            if (array_key_exists($key, $this->attributes) || $this->getSettingsValue($key) !== null) {
+            if (array_key_exists($key, $this->attributes)) {
                 $this->attributes[$key] = null;
                 unset($this->undecryptable[$key]);
             }
@@ -113,7 +103,7 @@ class Settings extends Model
     {
         $this->detectUndecryptableSecrets();
 
-        $keys = static::credentialKeys($this->currentAuthMode());
+        $keys = static::credentialKeys($this->auth_mode);
 
         foreach ($this->undecryptable as $key => $ciphertext) {
             $value = $this->attributes[$key] ?? '';
@@ -137,7 +127,7 @@ class Settings extends Model
     protected function detectUndecryptableSecrets(): void
     {
         foreach ($this->encryptable as $key) {
-            $stored = $this->original[$key] ?? $this->getSettingsValue($key);
+            $stored = $this->original[$key] ?? null;
 
             if (! is_string($stored) || $stored === '' || isset($this->undecryptable[$key])) {
                 continue;
@@ -160,26 +150,26 @@ class Settings extends Model
             return true;
         }
 
-        $value = $this->readCredential($key);
+        $value = $this->{$key};
 
         return is_string($value) && trim($value) !== '';
     }
 
-    /**
-     * The settings behavior purges saved fields from the attributes after each save.
-     */
-    protected function currentAuthMode(): mixed
-    {
-        return array_key_exists('auth_mode', $this->attributes)
-            ? $this->attributes['auth_mode']
-            : $this->getSettingsValue('auth_mode');
-    }
-
     public function afterSave(): void
     {
-        if ($this->currentAuthMode() === self::MODE_ACCESS_TOKEN && static::isShortLivedToken($this->readCredential('authorization_token'))) {
+        if ($this->auth_mode === self::MODE_ACCESS_TOKEN && static::isShortLivedToken($this->authorization_token)) {
             Flash::warning(trans('renatio.dropboxadapter::lang.settings.short_lived_token'));
         }
+    }
+
+    /**
+     * October restarts the queue workers on every save, but a reset only deletes the record.
+     */
+    public function resetDefault(): void
+    {
+        parent::resetDefault();
+
+        rescue(fn () => Artisan::call('queue:restart'));
     }
 
     public static function isShortLivedToken(mixed $token): bool
@@ -199,10 +189,10 @@ class Settings extends Model
     {
         $settings = static::instance();
 
-        $values = ['auth_mode' => $settings->getSettingsValue('auth_mode')];
+        $values = ['auth_mode' => $settings->auth_mode];
 
         foreach (static::credentialKeys($values['auth_mode']) as $key) {
-            $values[$key] = $settings->readCredential($key);
+            $values[$key] = $settings->{$key};
         }
 
         $credentials = static::credentialsFrom($values);
@@ -233,13 +223,9 @@ class Settings extends Model
 
     public function hasUndecryptableCredentials(): bool
     {
-        $keys = static::credentialKeys($this->getSettingsValue('auth_mode'));
+        $this->detectUndecryptableSecrets();
 
-        foreach ($keys as $key) {
-            $this->readCredential($key);
-        }
-
-        return array_intersect_key($this->undecryptable, array_flip($keys)) !== [];
+        return array_intersect_key($this->undecryptable, array_flip(static::credentialKeys($this->auth_mode))) !== [];
     }
 
     /**
@@ -267,7 +253,7 @@ class Settings extends Model
      * @param  array<string, mixed>  $values
      * @return array<string, string>
      */
-    public static function credentialsFrom(array $values): array
+    public static function credentialsFrom(#[\SensitiveParameter] array $values): array
     {
         $credentials = array_intersect_key($values, array_flip(static::credentialKeys($values['auth_mode'] ?? null)));
 
@@ -294,27 +280,6 @@ class Settings extends Model
         return $authMode === self::MODE_ACCESS_TOKEN
             ? ['authorization_token']
             : ['app_key', 'app_secret', 'refresh_token'];
-    }
-
-    /**
-     * Encrypted values are only decrypted through attribute access, which in turn only
-     * sees keys present in the attributes array.
-     */
-    protected function readCredential(string $key): mixed
-    {
-        if (array_key_exists($key, $this->attributes)) {
-            return $this->{$key};
-        }
-
-        $stored = $this->getSettingsValue($key);
-
-        if ($stored === null) {
-            return null;
-        }
-
-        $this->attributes[$key] = $stored;
-
-        return $this->{$key};
     }
 
     /**

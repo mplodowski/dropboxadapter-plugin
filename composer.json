@@ -18,7 +18,9 @@
         }
     ],
     "require": {
-        "october/rain": "^3.0|^4.0",
+        "php": "^8.2",
+        "guzzlehttp/guzzle": "^7.0",
+        "october/rain": "^4.0",
         "spatie/flysystem-dropbox": "^3.0",
         "spatie/dropbox-api": "^1.20.1"
     },

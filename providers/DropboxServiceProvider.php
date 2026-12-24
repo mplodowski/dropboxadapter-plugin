@@ -2,7 +2,6 @@
 
 namespace Renatio\DropboxAdapter\Providers;
 
-use Closure;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\QueryException;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -18,14 +17,14 @@ class DropboxServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->callAfterResolving('filesystem', function (FilesystemManager $manager) {
-            $manager->extend('dropbox', Closure::fromCallable([$this, 'createDisk']));
+            $manager->extend('dropbox', $this->createDisk(...));
         });
     }
 
     /**
      * @param  array<string, mixed>  $config
      */
-    protected function createDisk(Application $app, array $config): FilesystemAdapter
+    protected function createDisk(Application $app, #[\SensitiveParameter] array $config): FilesystemAdapter
     {
         $config = $this->withSettingsFallback($config);
 
@@ -44,7 +43,7 @@ class DropboxServiceProvider extends ServiceProvider
      * @param  array<string, mixed>  $config
      * @return array<string, mixed>
      */
-    protected function withSettingsFallback(array $config): array
+    protected function withSettingsFallback(#[\SensitiveParameter] array $config): array
     {
         if ($this->hasCredentials($config)) {
             return $config;

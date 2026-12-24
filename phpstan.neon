@@ -6,7 +6,7 @@ parameters:
     level: 7
 
     phpVersion:
-        min: 80000
+        min: 80200
         max: 80599
 
     paths:
@@ -42,15 +42,3 @@ parameters:
             identifier: staticMethod.notFound
             message: '#Call to an undefined static method Illuminate\\Support\\Facades\\Mail::pretend\(\)#'
             path: tests/OctoberPestTestCase.php
-
-        # Pest 5 declares these as readonly classes, which the parser rejects while phpVersion allows
-        # PHP 8.0, and without them the Pest extension cannot type $this in the harness. Drop both
-        # entries once the PHP 8.0 floor is raised to 8.2 or later.
-        -
-            identifier: class.notFound
-            message: '#unknown class Pest\\(Configuration|Expectations\\OppositeExpectation|PendingCalls\\TestCall)\.#'
-            path: tests/*
-        -
-            identifier: variable.undefined
-            message: '#^Undefined variable: \$this$#'
-            path: tests/Pest.php

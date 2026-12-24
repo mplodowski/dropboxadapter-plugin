@@ -11,7 +11,7 @@ class TokenProviderFactory
     /**
      * @param  array<string, mixed>  $config
      */
-    public function make(array $config, ?ClientInterface $httpClient = null): TokenProvider|string
+    public function make(#[\SensitiveParameter] array $config, ?ClientInterface $httpClient = null): TokenProvider|string
     {
         $refreshCredentials = [
             'app_key' => $this->stringOrNull($config, 'app_key'),
@@ -41,7 +41,7 @@ class TokenProviderFactory
     /**
      * @param  array{app_key: ?string, app_secret: ?string, refresh_token: ?string}  $credentials
      */
-    protected function makeRefreshTokenProvider(array $credentials, ?ClientInterface $httpClient): RefreshTokenProvider
+    protected function makeRefreshTokenProvider(#[\SensitiveParameter] array $credentials, ?ClientInterface $httpClient): RefreshTokenProvider
     {
         $missing = array_keys($credentials, null, true);
 

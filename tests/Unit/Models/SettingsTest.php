@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use October\Rain\Exception\ValidationException;
@@ -204,6 +205,17 @@ describe('Settings', function () {
         Settings::clearInternalCache();
 
         expect(Settings::credentials())->toBeEmpty();
+    });
+
+    it('restarts queue workers on Reset to Default, so they drop the removed credentials', function () {
+        (fn () => $this->hasDatabaseCache = true)->call(app('system.helper'));
+
+        Settings::set(['auth_mode' => 'authorization_token', 'authorization_token' => 'token']);
+        Cache::forget('illuminate:queue:restart');
+
+        Settings::instance()->resetDefault();
+
+        expect(Cache::get('illuminate:queue:restart'))->not->toBeNull();
     });
 
     it('drops the undecryptable secrets of the mode the admin switched away from', function () {
