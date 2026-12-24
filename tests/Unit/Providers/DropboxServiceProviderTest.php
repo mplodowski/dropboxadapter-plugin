@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Storage;
 use Renatio\DropboxAdapter\Classes\HttpClientFactory;
 use Renatio\DropboxAdapter\Classes\TemporaryUrlAdapter;
 use Renatio\DropboxAdapter\Models\Settings;
+use Renatio\DropboxAdapter\Providers\DropboxServiceProvider;
 use Spatie\Dropbox\RefreshableTokenProvider;
 
 /**
@@ -355,6 +356,75 @@ describe('DropboxServiceProvider', function () {
 
             expect(fn () => Storage::disk('nothing_configured'))
                 ->toThrow(InvalidArgumentException::class);
+        });
+    });
+
+    describe('Disk From Settings', function () {
+        beforeEach(function () {
+            (fn () => $this->hasDatabaseCache = true)->call(app('system.helper'));
+
+            $this->saveSettings = function (string $root): void {
+                Settings::set([
+                    'auth_mode' => 'authorization_token',
+                    'authorization_token' => 'token-from-settings',
+                    'root' => $root,
+                ]);
+            };
+
+            $this->writtenPath = function (string $name): string {
+                $disk = Storage::disk($name);
+                $history = mockDropboxHttp($disk, [new GuzzleHttp\Psr7\Response(200, [], '{"name":"file.zip"}')]);
+
+                $disk->put('file.zip', 'content');
+
+                return json_decode($history[0]['request']->getHeaderLine('Dropbox-API-Arg'), true)['path'];
+            };
+        });
+
+        it('registers a dropbox disk that writes into the folder from the settings', function (string $root, string $path) {
+            ($this->saveSettings)($root);
+
+            (new DropboxServiceProvider(app()))->boot();
+
+            expect(($this->writtenPath)('dropbox'))->toBe($path)
+                ->and(dropboxTokenProvider(Storage::disk('dropbox'))->getToken())->toBe('token-from-settings');
+        })->with([
+            'no folder' => ['', '/file.zip'],
+            'folder' => ['/backups', '/backups/file.zip'],
+            'folder without the leading slash' => [' backups/site/ ', '/backups/site/file.zip'],
+        ]);
+
+        it('leaves a dropbox disk from config/filesystems.php alone', function () {
+            ($this->saveSettings)('/from-settings');
+            config()->set('filesystems.disks.dropbox', ['driver' => 'dropbox', 'root' => '/from-config']);
+
+            (new DropboxServiceProvider(app()))->boot();
+
+            expect(($this->writtenPath)('dropbox'))->toBe('/from-config/file.zip');
+        });
+
+        it('does not move other disks into the folder from the settings', function () {
+            ($this->saveSettings)('/from-settings');
+            config()->set('filesystems.disks.own_disk', ['driver' => 'dropbox']);
+
+            expect(($this->writtenPath)('own_disk'))->toBe('/file.zip');
+        });
+
+        it('registers no disk until the credentials are complete', function () {
+            Settings::set(['auth_mode' => 'refresh_token', 'root' => '/backups']);
+
+            (new DropboxServiceProvider(app()))->boot();
+
+            expect(config('filesystems.disks'))->not->toHaveKey('dropbox');
+        });
+
+        it('follows a folder changed after the configuration was cached', function () {
+            ($this->saveSettings)('/old');
+            (new DropboxServiceProvider(app()))->boot();
+
+            ($this->saveSettings)('/new');
+
+            expect(($this->writtenPath)('dropbox'))->toBe('/new/file.zip');
         });
     });
 

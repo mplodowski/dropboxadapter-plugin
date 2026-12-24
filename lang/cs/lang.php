@@ -12,7 +12,7 @@ return [
     'settings' => [
         'label' => 'Dropbox Adapter',
         'description' => 'Nastavte přihlašovací údaje Dropboxu, které používají disky souborového systému.',
-        'config_notice' => 'Přihlašovací údaje definované v config/filesystems.php mají přednost před hodnotami níže. Tato nastavení se použijí jen pro disky, které nemají vlastní přihlašovací údaje.',
+        'config_notice' => 'Po uložení přihlašovacích údajů je k dispozici disk „dropbox“, například v Backup Manageru. Disky a přihlašovací údaje definované v config/filesystems.php mají přednost.',
         'auth_mode_refresh' => 'Obnovovací token (doporučený)',
         'auth_mode_token' => 'Přístupový token (zastaralý)',
         'test_connection' => 'Otestovat připojení',
@@ -40,11 +40,13 @@ return [
         'app_secret' => 'Tajný klíč aplikace',
         'refresh_token' => 'Obnovovací token',
         'authorization_token' => 'Přístupový token',
+        'root' => 'Složka Dropboxu',
     ],
     'comment' => [
         'auth_mode' => 'Dropbox postupně ruší dlouhodobé přístupové tokeny. Použijte obnovovací token, aby se přístupový token obnovoval automaticky.',
         'refresh_token' => 'Získáte jej jednou od Dropboxu pomocí klíče a tajného klíče aplikace. Postup popisuje README pluginu v části "Getting a refresh token".',
         'authorization_token' => 'Token vygenerovaný dnes v Dropbox App Console vyprší přibližně po čtyřech hodinách. Použijte místo něj obnovovací token.',
+        'root' => 'Složka, do které disk „dropbox“ z tohoto nastavení ukládá soubory. Prázdné pole znamená kořenovou složku. Disky z config/filesystems.php používají vlastní volbu root.',
         'test_connection' => 'Ověří přihlašovací údaje přes API Dropboxu, aniž by zapisoval jakékoli soubory.',
     ],
     'exception' => [

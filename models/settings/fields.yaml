@@ -51,6 +51,12 @@ fields:
             field: auth_mode
             condition: value[authorization_token]
 
+    root:
+        label: renatio.dropboxadapter::lang.field.root
+        type: text
+        placeholder: /backups
+        comment: renatio.dropboxadapter::lang.comment.root
+
     _test_connection:
         type: partial
         path: $/renatio/dropboxadapter/models/settings/_test_connection.htm

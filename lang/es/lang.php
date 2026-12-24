@@ -12,7 +12,7 @@ return [
     'settings' => [
         'label' => 'Dropbox Adapter',
         'description' => 'Configura las credenciales de Dropbox que usan los discos del sistema de archivos.',
-        'config_notice' => 'Las credenciales definidas en config/filesystems.php tienen prioridad sobre los valores de abajo. Estos ajustes solo se usan en los discos que no definen sus propias credenciales.',
+        'config_notice' => 'Al guardar las credenciales queda disponible un disco llamado «dropbox», por ejemplo en Backup Manager. Los discos y las credenciales definidos en config/filesystems.php tienen prioridad.',
         'auth_mode_refresh' => 'Token de actualización (recomendado)',
         'auth_mode_token' => 'Token de acceso (obsoleto)',
         'test_connection' => 'Probar conexión',
@@ -40,11 +40,13 @@ return [
         'app_secret' => 'Secreto de la app',
         'refresh_token' => 'Token de actualización',
         'authorization_token' => 'Token de acceso',
+        'root' => 'Carpeta de Dropbox',
     ],
     'comment' => [
         'auth_mode' => 'Dropbox está retirando los tokens de acceso de larga duración. Usa un token de actualización para que el token de acceso se renueve automáticamente.',
         'refresh_token' => 'Se obtiene una sola vez de Dropbox con la clave y el secreto de tu app. El README del plugin explica cómo en "Getting a refresh token".',
         'authorization_token' => 'Un token generado hoy en la Dropbox App Console caduca al cabo de unas cuatro horas. Usa un token de actualización en su lugar.',
+        'root' => 'La carpeta donde el disco «dropbox» de estos ajustes guarda los archivos. Déjala vacía para usar el nivel superior. Los discos de config/filesystems.php usan su propia opción root.',
         'test_connection' => 'Comprueba las credenciales con la API de Dropbox sin escribir ningún archivo.',
     ],
     'exception' => [

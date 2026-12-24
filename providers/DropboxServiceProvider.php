@@ -14,6 +14,8 @@ use Renatio\DropboxAdapter\Models\Settings;
 
 class DropboxServiceProvider extends ServiceProvider
 {
+    protected const ROOT_FROM_SETTINGS = 'root_from_settings';
+
     public function register(): void
     {
         $this->callAfterResolving('filesystem', function (FilesystemManager $manager) {
@@ -22,11 +24,30 @@ class DropboxServiceProvider extends ServiceProvider
     }
 
     /**
+     * Only a marker goes into the configuration, because config:cache would freeze anything
+     * read from the settings. A broken database or cache must not stop the application.
+     */
+    public function boot(): void
+    {
+        if (config()->has('filesystems.disks.dropbox')) {
+            return;
+        }
+
+        if (rescue(fn () => Settings::hasCredentials(), false, report: false)) {
+            config()->set('filesystems.disks.dropbox', ['driver' => 'dropbox', self::ROOT_FROM_SETTINGS => true]);
+        }
+    }
+
+    /**
      * @param  array<string, mixed>  $config
      */
     protected function createDisk(Application $app, #[\SensitiveParameter] array $config): FilesystemAdapter
     {
         $config = $this->withSettingsFallback($config);
+
+        if ($config[self::ROOT_FROM_SETTINGS] ?? false) {
+            $config['root'] = Settings::rootFolder();
+        }
 
         $adapter = new TemporaryUrlAdapter(
             app(DropboxClientFactory::class)->forDisk($config),

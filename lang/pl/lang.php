@@ -12,7 +12,7 @@ return [
     'settings' => [
         'label' => 'Dropbox Adapter',
         'description' => 'Skonfiguruj dane dostępowe Dropboxa używane przez dyski systemu plików.',
-        'config_notice' => 'Dane dostępowe zdefiniowane w config/filesystems.php mają pierwszeństwo przed poniższymi wartościami. Te ustawienia są używane tylko dla dysków, które nie mają własnych danych dostępowych.',
+        'config_notice' => 'Po zapisaniu danych dostępowych dostępny jest dysk „dropbox”, na przykład w Backup Managerze. Dyski i dane dostępowe zdefiniowane w config/filesystems.php mają pierwszeństwo.',
         'auth_mode_refresh' => 'Token odświeżania (zalecany)',
         'auth_mode_token' => 'Token dostępu (przestarzały)',
         'test_connection' => 'Sprawdź połączenie',
@@ -40,11 +40,13 @@ return [
         'app_secret' => 'Sekret aplikacji',
         'refresh_token' => 'Token odświeżania',
         'authorization_token' => 'Token dostępu',
+        'root' => 'Folder w Dropboxie',
     ],
     'comment' => [
         'auth_mode' => 'Dropbox wycofuje długoterminowe tokeny dostępu. Użyj tokenu odświeżania, aby token dostępu odnawiał się automatycznie.',
         'refresh_token' => 'Uzyskasz go jednorazowo z Dropboxa za pomocą klucza i sekretu aplikacji. Jak to zrobić, opisuje README wtyczki w sekcji „Getting a refresh token”.',
         'authorization_token' => 'Token wygenerowany dziś w Dropbox App Console wygasa po około czterech godzinach. Zamiast niego użyj tokenu odświeżania.',
+        'root' => 'Folder, w którym dysk „dropbox” z tych ustawień zapisuje pliki. Puste pole oznacza folder główny. Dyski z config/filesystems.php używają własnej opcji root.',
         'test_connection' => 'Sprawdza dane dostępowe w API Dropboxa bez zapisywania żadnych plików.',
     ],
     'exception' => [

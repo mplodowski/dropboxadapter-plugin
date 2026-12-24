@@ -12,7 +12,7 @@ return [
     'settings' => [
         'label' => 'Dropbox Adapter',
         'description' => 'Configureer de Dropbox-inloggegevens die de schijven van het bestandssysteem gebruiken.',
-        'config_notice' => 'Inloggegevens in config/filesystems.php gaan voor op de waarden hieronder. Deze instellingen worden alleen gebruikt voor schijven zonder eigen inloggegevens.',
+        'config_notice' => 'Zodra je de inloggegevens opslaat, is er een schijf met de naam "dropbox" beschikbaar, bijvoorbeeld in Backup Manager. Schijven en inloggegevens uit config/filesystems.php gaan voor.',
         'auth_mode_refresh' => 'Refreshtoken (aanbevolen)',
         'auth_mode_token' => 'Toegangstoken (verouderd)',
         'test_connection' => 'Verbinding testen',
@@ -40,11 +40,13 @@ return [
         'app_secret' => 'App-geheim',
         'refresh_token' => 'Refreshtoken',
         'authorization_token' => 'Toegangstoken',
+        'root' => 'Dropbox-map',
     ],
     'comment' => [
         'auth_mode' => 'Dropbox schaft langlevende toegangstokens geleidelijk af. Gebruik een refreshtoken, zodat het toegangstoken automatisch wordt vernieuwd.',
         'refresh_token' => 'Haal je eenmalig op bij Dropbox met je app-sleutel en app-geheim. De README van de plugin legt uit hoe, in "Getting a refresh token".',
         'authorization_token' => 'Een token dat je nu in de Dropbox App Console genereert, verloopt na ongeveer vier uur. Gebruik in plaats daarvan een refreshtoken.',
+        'root' => 'De map waarin de schijf "dropbox" uit deze instellingen bestanden opslaat. Laat leeg voor het hoogste niveau. Schijven uit config/filesystems.php gebruiken hun eigen optie root.',
         'test_connection' => 'Controleert de inloggegevens via de Dropbox-API zonder bestanden te schrijven.',
     ],
     'exception' => [
