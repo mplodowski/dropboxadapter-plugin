@@ -14,6 +14,7 @@ use Rector\ValueObject\PhpVersion;
 return RectorConfig::configure()
     ->withPaths([
         __DIR__ . '/classes',
+        __DIR__ . '/console',
         __DIR__ . '/models',
         __DIR__ . '/providers',
         __DIR__ . '/tests',

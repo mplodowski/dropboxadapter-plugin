@@ -122,6 +122,17 @@ The `root` option scopes a disk from `config/filesystems.php` to a folder:
 Save the credentials in the backend settings or configure a disk as above, then select it in the Backup Manager
 settings, on the **Destination** tab, under **Disks**.
 
+## Testing a disk from the console
+
+```bash
+php artisan dropbox:test
+php artisan dropbox:test my-disk
+```
+
+The command runs the same checks as the **Test connection** button on the `dropbox` disk, or on the disk you name, and
+shows whether its credentials come from `config/filesystems.php` or from the backend settings. It exits with a non-zero
+code when a check fails, so it can guard a deployment or feed your monitoring.
+
 ## Temporary URLs
 
 The disk can create temporary download links for your own code:

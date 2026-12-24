@@ -234,7 +234,7 @@ class Settings extends SettingModel
      *
      * @param  array<string, string>  $credentials
      */
-    public function lacksDecryptableSecret(array $credentials, mixed $authMode): bool
+    public function lacksDecryptableSecret(#[\SensitiveParameter] array $credentials, mixed $authMode): bool
     {
         foreach (static::credentialKeys($authMode) as $key) {
             if (isset($this->undecryptable[$key]) && ! isset($credentials[$key])) {
@@ -291,7 +291,7 @@ class Settings extends SettingModel
      * @param  array<string, string>  $credentials
      * @return list<string>
      */
-    public static function missingCredentials(array $credentials, mixed $authMode): array
+    public static function missingCredentials(#[\SensitiveParameter] array $credentials, mixed $authMode): array
     {
         return array_values(array_diff(static::credentialKeys($authMode), array_keys($credentials)));
     }

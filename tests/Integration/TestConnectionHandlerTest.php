@@ -112,6 +112,16 @@ describe('Test connection handler', function () {
         expect($this->tester->tested)->toBe(['authorization_token' => 'typed-token']);
     });
 
+    it('tests the typed folder together with the credentials', function () {
+        testConnectionWith([
+            'auth_mode' => 'authorization_token',
+            'authorization_token' => 'typed-token',
+            'root' => '/backups',
+        ]);
+
+        expect($this->tester->tested)->toBe(['authorization_token' => 'typed-token', 'root' => '/backups']);
+    });
+
     it('says the saved secrets cannot be decrypted after an APP_KEY change', function () {
         Settings::set([
             'auth_mode' => 'refresh_token',

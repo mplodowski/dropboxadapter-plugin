@@ -49,10 +49,17 @@ return [
         'root' => 'Папка, в которой диск «dropbox» из этих настроек хранит файлы. Оставьте поле пустым, чтобы использовать верхний уровень. Диски из config/filesystems.php используют собственный параметр root.',
         'test_connection' => 'Проверяет учётные данные через API Dropbox, не записывая никаких файлов.',
     ],
+    'command' => [
+        'unknown_disk' => 'Нет диска [:disk] с драйвером dropbox.',
+        'source_config' => 'Диск [:disk] использует учётные данные из config/filesystems.php.',
+        'source_settings' => 'Диск [:disk] использует учётные данные из настроек административной панели.',
+    ],
     'exception' => [
         'missing_credentials' => 'У диска Dropbox нет учётных данных. Введите их в разделе «Настройки > Dropbox Adapter» или добавьте [app_key], [app_secret] и [refresh_token] (или [authorization_token] для устаревшего способа) к диску в config/filesystems.php.',
         'incomplete_credentials' => 'Для диска Dropbox не хватает данных, нужных для токена обновления: [:keys]. Дополните их в разделе «Настройки > Dropbox Adapter» или в config/filesystems.php.',
         'undecryptable_credentials' => 'Не удаётся расшифровать учётные данные Dropbox, сохранённые в административной панели, вероятно, из-за изменения APP_KEY. Введите их заново в разделе «Настройки > Dropbox Adapter».',
+        'malformed_token' => 'Токен доступа в [authorization_token] содержит пробел, перенос строки или другой недопустимый символ. Скопируйте его ещё раз.',
+        'unusable_folder' => 'Dropbox не может использовать папку «:folder» (:reason). Проверьте путь.',
         'no_access_token' => 'Dropbox не вернул токен доступа для указанного токена обновления.',
         'refresh_token_rejected' => 'Dropbox отклонил токен обновления (:reason). Создайте новый токен обновления и сохраните его снова.',
         'app_credentials_rejected' => 'Dropbox отклонил учётные данные приложения (:reason). Проверьте ключ и секрет приложения.',

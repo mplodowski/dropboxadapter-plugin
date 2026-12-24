@@ -196,6 +196,35 @@ describe('ConnectionTester', function () {
             ->and($result['message'])->toContain('files.content.read');
     });
 
+    it('fails when Dropbox cannot use the configured folder', function (Response $response, string $reason) {
+        $result = testerWithResponses([accountResponse(), $response])
+            ->test(['authorization_token' => 'valid-token', 'root' => '/file.zip/']);
+
+        expect($result['success'])->toBeFalse()
+            ->and($result['message'])->toContain('/file.zip')
+            ->toContain($reason);
+    })->with([
+        'a file' => [new Response(409, [], '{"error_summary":"path/not_folder/..","error":{".tag":"path","path":{".tag":"not_folder"}}}'), 'path/not_folder'],
+        'a malformed path' => [new Response(400, [], 'Error in call to API function: did not match pattern'), 'HTTP 400'],
+    ]);
+
+    it('accepts a folder that does not exist yet, because the first upload creates it', function () {
+        $responses = connectedResponses();
+        $responses[1] = missingFileResponse();
+
+        $result = testerWithResponses($responses)->test(['authorization_token' => 'valid-token', 'root' => '/backups']);
+
+        expect($result['success'])->toBeTrue();
+    });
+
+    it('does not repeat a token broken by a line break in the message', function () {
+        $result = testerWithResponses([])->test(['authorization_token' => "secret-\ntoken"]);
+
+        expect($result['success'])->toBeFalse()
+            ->and($result['message'])->toContain('authorization_token')
+            ->not->toContain('secret-');
+    });
+
     it('warns that an sl. access token is short-lived', function () {
         $result = testerWithResponses(connectedResponses())->test(['authorization_token' => 'sl.short-lived']);
 

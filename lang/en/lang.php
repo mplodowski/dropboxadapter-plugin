@@ -49,10 +49,17 @@ return [
         'root' => 'The folder where the "dropbox" disk from these settings stores files. Leave it empty for the top level. Disks from config/filesystems.php use their own root option.',
         'test_connection' => 'Verifies the credentials against the Dropbox API without writing any files.',
     ],
+    'command' => [
+        'unknown_disk' => 'There is no [:disk] disk with the dropbox driver.',
+        'source_config' => 'The [:disk] disk uses the credentials from config/filesystems.php.',
+        'source_settings' => 'The [:disk] disk uses the credentials from the backend settings.',
+    ],
     'exception' => [
         'missing_credentials' => 'The Dropbox disk has no credentials. Enter them in Settings > Dropbox Adapter, or add [app_key], [app_secret] and [refresh_token] (or a legacy [authorization_token]) to the disk in config/filesystems.php.',
         'incomplete_credentials' => 'The Dropbox disk is missing [:keys], needed for a refresh token. Complete them in Settings > Dropbox Adapter or in config/filesystems.php.',
         'undecryptable_credentials' => 'The Dropbox credentials saved in the backend cannot be decrypted, probably because APP_KEY has changed. Enter them again in Settings > Dropbox Adapter.',
+        'malformed_token' => 'The access token in [authorization_token] contains a space, a line break or another invalid character. Copy it again.',
+        'unusable_folder' => 'Dropbox cannot use the folder ":folder" (:reason). Check its path.',
         'no_access_token' => 'Dropbox did not return an access token for the given refresh token.',
         'refresh_token_rejected' => 'Dropbox rejected the refresh token (:reason). Generate a new refresh token and save it again.',
         'app_credentials_rejected' => 'Dropbox rejected the app credentials (:reason). Check the app key and app secret.',

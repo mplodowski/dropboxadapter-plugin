@@ -49,10 +49,17 @@ return [
         'root' => 'De map waarin de schijf "dropbox" uit deze instellingen bestanden opslaat. Laat leeg voor het hoogste niveau. Schijven uit config/filesystems.php gebruiken hun eigen optie root.',
         'test_connection' => 'Controleert de inloggegevens via de Dropbox-API zonder bestanden te schrijven.',
     ],
+    'command' => [
+        'unknown_disk' => 'Er is geen schijf [:disk] met de driver dropbox.',
+        'source_config' => 'De schijf [:disk] gebruikt de inloggegevens uit config/filesystems.php.',
+        'source_settings' => 'De schijf [:disk] gebruikt de inloggegevens uit de backend-instellingen.',
+    ],
     'exception' => [
         'missing_credentials' => 'De Dropbox-schijf heeft geen inloggegevens. Vul ze in bij Instellingen > Dropbox Adapter, of voeg [app_key], [app_secret] en [refresh_token] (of een verouderd [authorization_token]) toe aan de schijf in config/filesystems.php.',
         'incomplete_credentials' => 'De Dropbox-schijf mist gegevens die nodig zijn voor een refreshtoken: [:keys]. Vul ze aan bij Instellingen > Dropbox Adapter of in config/filesystems.php.',
         'undecryptable_credentials' => 'De in de backend opgeslagen Dropbox-inloggegevens kunnen niet worden ontsleuteld, waarschijnlijk omdat APP_KEY is gewijzigd. Vul ze opnieuw in bij Instellingen > Dropbox Adapter.',
+        'malformed_token' => 'Het toegangstoken in [authorization_token] bevat een spatie, een regeleinde of een ander ongeldig teken. Kopieer het opnieuw.',
+        'unusable_folder' => 'Dropbox kan de map ":folder" niet gebruiken (:reason). Controleer het pad.',
         'no_access_token' => 'Dropbox gaf geen toegangstoken terug voor het opgegeven refreshtoken.',
         'refresh_token_rejected' => 'Dropbox heeft het refreshtoken geweigerd (:reason). Genereer een nieuw refreshtoken en sla het opnieuw op.',
         'app_credentials_rejected' => 'Dropbox heeft de app-gegevens geweigerd (:reason). Controleer de app-sleutel en het app-geheim.',

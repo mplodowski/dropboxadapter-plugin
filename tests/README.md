@@ -36,4 +36,5 @@ Filter a single group or test:
 ### Integration Tests
 
 - **PermissionsTest** - Default permission grants per backend role
+- **TestConnectionCommandTest** - The `dropbox:test` command
 - **TestConnectionHandlerTest** - The settings form's Test connection handler

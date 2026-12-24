@@ -49,10 +49,17 @@ return [
         'root' => 'Ordner, in dem der Speicherort „dropbox“ aus diesen Einstellungen Dateien ablegt. Leer bedeutet die oberste Ebene. Speicherorte aus config/filesystems.php verwenden ihre eigene Option root.',
         'test_connection' => 'Prüft die Zugangsdaten über die Dropbox-API, ohne Dateien zu schreiben.',
     ],
+    'command' => [
+        'unknown_disk' => 'In der Konfiguration gibt es keinen Speicherort [:disk] mit dem Treiber dropbox.',
+        'source_config' => 'Der Speicherort [:disk] verwendet die Zugangsdaten aus config/filesystems.php.',
+        'source_settings' => 'Der Speicherort [:disk] verwendet die Zugangsdaten aus den Backend-Einstellungen.',
+    ],
     'exception' => [
         'missing_credentials' => 'Für den Dropbox-Speicherort sind keine Zugangsdaten hinterlegt. Geben Sie sie unter Einstellungen > Dropbox Adapter ein oder ergänzen Sie [app_key], [app_secret] und [refresh_token] (oder ein veraltetes [authorization_token]) beim Speicherort in config/filesystems.php.',
         'incomplete_credentials' => 'Für den Dropbox-Speicherort fehlen Angaben, die für ein Refresh-Token nötig sind: [:keys]. Ergänzen Sie sie unter Einstellungen > Dropbox Adapter oder in config/filesystems.php.',
         'undecryptable_credentials' => 'Die im Backend gespeicherten Dropbox-Zugangsdaten lassen sich nicht entschlüsseln, vermutlich weil sich APP_KEY geändert hat. Geben Sie sie unter Einstellungen > Dropbox Adapter erneut ein.',
+        'malformed_token' => 'Das Zugriffstoken in [authorization_token] enthält ein Leerzeichen, einen Zeilenumbruch oder ein anderes ungültiges Zeichen. Kopieren Sie es erneut.',
+        'unusable_folder' => 'Dropbox kann den Ordner „:folder“ nicht verwenden (:reason). Prüfen Sie den Pfad.',
         'no_access_token' => 'Dropbox hat für das angegebene Refresh-Token kein Zugriffstoken zurückgegeben.',
         'refresh_token_rejected' => 'Dropbox hat das Refresh-Token abgelehnt (:reason). Erzeugen Sie ein neues Refresh-Token und speichern Sie es erneut.',
         'app_credentials_rejected' => 'Dropbox hat die App-Zugangsdaten abgelehnt (:reason). Prüfen Sie App-Schlüssel und App-Geheimnis.',
