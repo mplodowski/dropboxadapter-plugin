@@ -5,7 +5,9 @@ namespace Renatio\DropboxAdapter\Classes;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\ClientException;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use RuntimeException;
 use Spatie\Dropbox\RefreshableTokenProvider;
 
@@ -35,7 +37,9 @@ class RefreshTokenProvider implements RefreshableTokenProvider
 
     public function __construct(
         protected string $appKey,
+        #[\SensitiveParameter]
         protected string $appSecret,
+        #[\SensitiveParameter]
         protected string $refreshToken,
         ?ClientInterface $httpClient = null,
         protected ?CacheRepository $cache = null,
@@ -45,13 +49,25 @@ class RefreshTokenProvider implements RefreshableTokenProvider
 
     public function getToken(): string
     {
+        return $this->cachedToken() ?? $this->fetchToken();
+    }
+
+    /**
+     * A token encrypted with a previous APP_KEY counts as missing, so a new one replaces it.
+     */
+    protected function cachedToken(): ?string
+    {
         $cached = $this->cache()->get($this->cacheKey());
 
-        if (is_string($cached) && $cached !== '') {
-            return $cached;
+        if (! is_string($cached)) {
+            return null;
         }
 
-        return $this->fetchToken();
+        try {
+            return Crypt::decryptString($cached);
+        } catch (DecryptException) {
+            return null;
+        }
     }
 
     /**
@@ -128,7 +144,7 @@ class RefreshTokenProvider implements RefreshableTokenProvider
             throw new RuntimeException(trans('renatio.dropboxadapter::lang.exception.no_access_token'));
         }
 
-        $this->cache()->put($this->cacheKey(), $token, $this->tokenLifetime($payload));
+        $this->cache()->put($this->cacheKey(), Crypt::encryptString($token), $this->tokenLifetime($payload));
         $this->cache()->forget($this->rejectionKey());
 
         return $token;
@@ -194,15 +210,20 @@ class RefreshTokenProvider implements RefreshableTokenProvider
 
     protected function cacheKey(): string
     {
-        return 'renatio.dropboxadapter.token.' . sha1(implode("\0", [$this->appKey, $this->appSecret, $this->refreshToken]));
+        return 'renatio.dropboxadapter.token.' . $this->credentialsHash();
+    }
+
+    protected function rejectionKey(): string
+    {
+        return 'renatio.dropboxadapter.rejected.' . $this->credentialsHash();
     }
 
     /**
      * Covers the app secret too, so correcting any of the credentials asks Dropbox again.
      */
-    protected function rejectionKey(): string
+    protected function credentialsHash(): string
     {
-        return 'renatio.dropboxadapter.rejected.' . sha1(implode("\0", [$this->appKey, $this->appSecret, $this->refreshToken]));
+        return sha1(implode("\0", [$this->appKey, $this->appSecret, $this->refreshToken]));
     }
 
     protected function cache(): CacheRepository

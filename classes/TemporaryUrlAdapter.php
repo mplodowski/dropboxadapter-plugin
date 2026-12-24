@@ -4,12 +4,15 @@ namespace Renatio\DropboxAdapter\Classes;
 
 use DateTimeInterface;
 use Illuminate\Support\Facades\Cache;
+use League\Flysystem\FileAttributes;
+use League\Flysystem\UnableToDeleteDirectory;
+use League\Flysystem\Visibility;
 use Spatie\Dropbox\Exceptions\BadRequest;
 use Spatie\FlysystemDropbox\DropboxAdapter;
 use Throwable;
 
 /**
- * Adds temporary link support to the Dropbox adapter.
+ * Adds temporary link support to the Dropbox adapter and fills in what it leaves out.
  *
  * Dropbox has no permanent public URL scheme, but it can issue links that stay valid for
  * about four hours. October detects support by looking for getTemporaryUrl() on the
@@ -56,5 +59,26 @@ class TemporaryUrlAdapter extends DropboxAdapter
     public function getUrl(string $path): string
     {
         return $this->getClient()->getTemporaryLink($this->applyPathPrefix($path));
+    }
+
+    /**
+     * The inherited method leaves the visibility out, which Flysystem turns into a TypeError.
+     */
+    public function visibility(string $path): FileAttributes
+    {
+        return new FileAttributes($path, null, Visibility::PRIVATE);
+    }
+
+    /**
+     * The inherited method lets the client's exception through, which a disk that does not
+     * throw cannot turn into false.
+     */
+    public function deleteDirectory(string $path): void
+    {
+        try {
+            parent::deleteDirectory($path);
+        } catch (BadRequest $e) {
+            throw UnableToDeleteDirectory::atLocation($path, $e->getMessage(), $e);
+        }
     }
 }

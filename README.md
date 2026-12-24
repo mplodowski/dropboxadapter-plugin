@@ -16,7 +16,7 @@ Dropbox v2 API filesystem adapter for [October CMS](https://octobercms.com).
 
 ## Requirements
 
-This plugin requires PHP 8.0 and October CMS 3.0 or higher.
+This plugin requires PHP 8.2 and October CMS 4.0 or higher.
 
 ## Installation
 
@@ -80,8 +80,8 @@ Add a disk to the `disks` array in `config/filesystems.php`:
 ],
 ```
 
-Set the values in your `.env` file. The plugin exchanges the refresh token for an access token, caches it in the
-application cache and renews it when Dropbox rejects it.
+Set the values in your `.env` file. The plugin exchanges the refresh token for an access token, caches it encrypted in
+the application cache and renews it when Dropbox rejects it.
 
 ### Backend settings
 

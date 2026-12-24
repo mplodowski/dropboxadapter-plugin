@@ -19,7 +19,7 @@ return RectorConfig::configure()
         __DIR__ . '/tests',
         __DIR__ . '/Plugin.php',
     ])
-    ->withPhpVersion(PhpVersion::PHP_80)
+    ->withPhpVersion(PhpVersion::PHP_82)
     ->withSets([PestSetList::CODING_STYLE])
     ->withRules([
         RemoveReflectionSetAccessibleCallsRector::class,

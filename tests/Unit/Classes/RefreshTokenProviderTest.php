@@ -100,6 +100,28 @@ describe('RefreshTokenProvider', function () {
             ->and($secondHistory)->toBeEmpty();
     });
 
+    it('does not keep the access token readable in the cache', function () {
+        $store = new ArrayStore;
+        [$provider] = makeProvider([tokenResponse('secret-access-token')], new Repository($store));
+
+        $provider->getToken();
+
+        expect(json_encode($store->all()))->not->toContain('secret-access-token');
+    });
+
+    it('fetches a new token when the cached one was encrypted with another APP_KEY', function () {
+        $cache = new Repository(new ArrayStore);
+
+        [$first] = makeProvider([tokenResponse('old-key-token')], $cache);
+        $first->getToken();
+
+        useAnotherAppKey();
+
+        [$second] = makeProvider([tokenResponse('new-key-token')], $cache);
+
+        expect($second->getToken())->toBe('new-key-token');
+    });
+
     it('fetches a new token when Dropbox rejects the current one', function () {
         [$provider, $history] = makeProvider([
             tokenResponse('stale-token'),
@@ -134,7 +156,7 @@ describe('RefreshTokenProvider', function () {
         $cache->shouldReceive('forget')->andReturnTrue();
         $cache->shouldReceive('put')
             ->once()
-            ->with(Mockery::any(), 'ttl-token', 13800)
+            ->with(Mockery::any(), Mockery::type('string'), 13800)
             ->andReturnTrue();
 
         [$provider] = makeProvider([tokenResponse('ttl-token', 14400)], $cache);

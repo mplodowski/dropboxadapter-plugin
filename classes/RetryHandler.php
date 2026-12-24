@@ -6,7 +6,7 @@ use Closure;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\TransferException;
 use GuzzleHttp\HandlerStack;
-use GuzzleHttp\RetryMiddleware;
+use GuzzleHttp\Middleware;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 
@@ -26,20 +26,11 @@ class RetryHandler
 
     public static function stack(?callable $handler = null): HandlerStack
     {
-        $stack = $handler ? HandlerStack::create($handler) : HandlerStack::create();
+        $stack = HandlerStack::create($handler);
 
-        $stack->push(self::middleware(), 'dropbox_retry');
+        $stack->push(Middleware::retry(self::decider(), self::delay()), 'dropbox_retry');
 
         return $stack;
-    }
-
-    protected static function middleware(): Closure
-    {
-        return static fn (callable $handler): RetryMiddleware => new RetryMiddleware(
-            self::decider(),
-            $handler,
-            self::delay(),
-        );
     }
 
     protected static function decider(): Closure
@@ -68,7 +59,7 @@ class RetryHandler
         return static function (int $retries, ?ResponseInterface $response = null): int {
             $retryAfter = self::retryAfterMilliseconds($response);
 
-            return $retryAfter ?? (int) pow(2, max(0, $retries - 1)) * self::BACKOFF;
+            return $retryAfter ?? 2 ** max(0, $retries - 1) * self::BACKOFF;
         };
     }
 

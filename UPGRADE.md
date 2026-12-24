@@ -4,6 +4,7 @@ Versions not listed here need no action. Back up the database before upgrading.
 
 ## Upgrading To 4.1.0
 
+- The plugin requires October CMS 4.x and PHP 8.2. If you are still running October CMS 3, stay on 4.0.2.
 - The new backend settings page needs the **Manage Dropbox settings** permission, which only the Developer role has by
   default. Grant it to other roles that should manage the credentials.
 - Dropbox no longer issues long-lived access tokens, so a disk with `authorization_token` stops working once its token

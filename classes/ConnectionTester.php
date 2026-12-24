@@ -24,7 +24,7 @@ class ConnectionTester
      * @param  array<string, mixed>  $config
      * @return array{success: bool, message: string, warnings?: list<string>}
      */
-    public function test(array $config): array
+    public function test(#[\SensitiveParameter] array $config): array
     {
         try {
             $client = $this->client($config);
@@ -52,7 +52,7 @@ class ConnectionTester
      * @param  array<string, mixed>  $config
      * @return array{success: bool, message: string, warnings?: list<string>}
      */
-    protected function success(Client $client, array $account, array $config): array
+    protected function success(Client $client, array $account, #[\SensitiveParameter] array $config): array
     {
         $warnings = [];
 
@@ -169,7 +169,7 @@ class ConnectionTester
     /**
      * @param  array<string, mixed>  $config
      */
-    protected function client(array $config): Client
+    protected function client(#[\SensitiveParameter] array $config): Client
     {
         return app(DropboxClientFactory::class)->forConnectionTest($config);
     }

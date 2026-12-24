@@ -13,3 +13,4 @@ v4.1.0:
     - Support temporary URLs on the disk.
     - Translate the plugin into nine languages, including Polish.
     - The `root` disk option now scopes reads and writes to that folder (see UPGRADE.md).
+    - Require October CMS 4 and PHP 8.2 (see UPGRADE.md).
